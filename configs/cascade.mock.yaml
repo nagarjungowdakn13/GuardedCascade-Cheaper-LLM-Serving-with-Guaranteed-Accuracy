@@ -1,0 +1,16 @@
+# Deterministic mock cascade used by tests, CI and local development without a GPU.
+# Outputs from this cascade must never be reported as results.
+cascade:
+  stages:
+    - name: mock-small
+      backend: mock
+      model_id: mock/small
+      options: {quality: 0.45}
+    - name: mock-medium
+      backend: mock
+      model_id: mock/medium
+      options: {quality: 0.65}
+    - name: mock-large
+      backend: mock
+      model_id: mock/large
+      options: {quality: 0.80}

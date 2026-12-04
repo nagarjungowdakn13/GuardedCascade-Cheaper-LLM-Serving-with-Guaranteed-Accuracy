@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Local config / secrets
+.env
+*.local.yaml
+.claude/settings.local.json
+
+# Models and caches (never commit weights)
+models/
+*.gguf
+*.safetensors
+hf-cache/
+
+# Large scratch outputs (raw results under results/ ARE committed unless huge)
+results/**/scratch/
+logs/
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
