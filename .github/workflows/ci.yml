@@ -85,7 +85,7 @@ jobs:
           git diff --exit-code paper/generated || \
             (echo "paper/generated is stale: run uv run python paper/make_numbers.py" && exit 1)
       - name: Compile
-        uses: xu-cheng/latex-action@v3
+        uses: xu-cheng/latex-action@v4
         with:
           root_file: main.tex
           working_directory: paper
