@@ -71,6 +71,7 @@ src = ["src", "tests"]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PL", "PT", "C4", "RET", "ARG"]
 ignore = [
     "PLR0913",  # many-argument constructors are fine for config-like classes
+    "PLR0917",  # numeric APIs take several positional arrays by design
     "PLR2004",  # magic values in comparisons: too noisy for numeric code
     "RUF001", "RUF002", "RUF003",  # math notation (α, δ, λ, ≤) in strings/docs is intended
 ]
@@ -93,7 +94,7 @@ module = ["guardedcascade.*"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["scipy.*"]
+module = ["scipy.*", "datasets.*", "pynvml.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

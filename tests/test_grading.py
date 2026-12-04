@@ -21,7 +21,7 @@ from guardedcascade.grading.extract import (
     gsm8k_gold,
     numbers_equal,
 )
-from guardedcascade.grading.sandbox import run_python
+from guardedcascade.grading.sandbox import docker_command, run_python
 
 
 @pytest.mark.parametrize(
@@ -186,3 +186,19 @@ def test_split_assignment_is_stable_and_balanced() -> None:
     frac = sum(s == "calibration" for s in a) / len(a)
     assert 0.47 < frac < 0.53
     assert a != [assign_split(u, seed=1) for u in uids]
+
+
+def test_docker_command_is_locked_down() -> None:
+    cmd = docker_command("/tmp/x", memory_mb=256)
+    joined = " ".join(cmd)
+    flags = (
+        "--network none", "--read-only", "--cap-drop ALL", "--pids-limit 64",
+        "no-new-privileges", "--memory 256m", "/tmp/x:/sandbox:ro", "python -I",
+    )  # fmt: skip
+    for flag in flags:
+        assert flag in joined
+
+
+def test_unknown_sandbox_backend() -> None:
+    with pytest.raises(ValueError, match="unknown sandbox"):
+        run_python("pass", backend="vm")

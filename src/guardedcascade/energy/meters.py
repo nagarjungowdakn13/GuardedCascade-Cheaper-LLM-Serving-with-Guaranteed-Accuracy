@@ -46,7 +46,7 @@ class NVMLCounterReader:
     source = "nvml_counter"
 
     def __init__(self, device_indices: Sequence[int] = (0,)) -> None:
-        import pynvml  # type: ignore[import-not-found]  # noqa: PLC0415 - optional dependency
+        import pynvml  # noqa: PLC0415 - optional dependency
 
         self._nvml: Any = pynvml
         pynvml.nvmlInit()

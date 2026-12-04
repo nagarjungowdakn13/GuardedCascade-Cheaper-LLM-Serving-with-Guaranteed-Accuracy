@@ -36,3 +36,6 @@ Thumbs.db
 
 # Mock calibration artifacts (regenerate with: guardedcascade calibrate-mock)
 calibration/mock/
+
+# Mock / smoke-test experiment outputs (never results)
+scratch/

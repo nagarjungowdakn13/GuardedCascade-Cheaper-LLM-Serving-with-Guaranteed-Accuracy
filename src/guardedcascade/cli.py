@@ -4,19 +4,17 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 
 from guardedcascade.api.service import build_stages, make_energy, save_profile, save_scorers
-from guardedcascade.backends.mock import MockBackend, default_answer
+from guardedcascade.backends.mock import MockBackend
 from guardedcascade.calibration.api import CalibrationSettings, RiskTarget, calibrate
-from guardedcascade.collect import ExampleRecord, collect_example, to_cascade_data
+from guardedcascade.collect import ExampleRecord, to_cascade_data
 from guardedcascade.config import CascadeConfig, ServerSettings
-from guardedcascade.router import generic_extract
+from guardedcascade.evaluation.mocktasks import collect_mock
 from guardedcascade.signals.scorer import Scorer
-from guardedcascade.types import ChatMessage
 
 DEFAULT_TARGETS = ("0.05", "0.10", "0.05:0.10", "0.10:0.10")
 
@@ -31,34 +29,12 @@ def _profile_name(t: RiskTarget) -> str:
     return f"{base}-d{t.delta:g}" if t.delta is not None else f"{base}-crc"
 
 
-def _exact_grader(truth: str) -> Callable[[str], bool]:
-    def grade(text: str) -> bool:
-        return generic_extract(text) == truth
-
-    return grade
-
-
 async def _collect_mock(cfg: CascadeConfig, n: int, seed: int) -> list[ExampleRecord]:
     stages = build_stages(cfg, {})
     if not all(isinstance(s.backend, MockBackend) for s in stages):
         raise SystemExit("calibrate-mock only works with an all-mock cascade config")
-    energy = make_energy(cfg)
-    records = []
-    for i in range(n):
-        prompt = f"mock-question-{seed}-{i}"
-        truth = default_answer(prompt)
-        records.append(
-            await collect_example(
-                f"mock/{i}",
-                "calibration",
-                (ChatMessage(role="user", content=prompt),),
-                stages,
-                grade=_exact_grader(truth),
-                extract=generic_extract,
-                energy=energy,
-            )
-        )
-    return records
+    records = await collect_mock("mock", n, stages, make_energy(cfg), split_seed=seed)
+    return [r.model_copy(update={"split": "calibration"}) for r in records]
 
 
 def calibrate_mock(args: argparse.Namespace) -> None:

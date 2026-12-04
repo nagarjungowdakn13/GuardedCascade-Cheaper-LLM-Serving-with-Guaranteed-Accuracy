@@ -198,7 +198,7 @@ def load_examples(
     limit: int | None = None,
 ) -> list[Example]:  # pragma: no cover - network; exercised in experiments
     """Download (or read from HF cache) a pinned dataset revision and convert it."""
-    from datasets import load_dataset  # type: ignore[import-not-found]  # noqa: PLC0415
+    from datasets import load_dataset  # noqa: PLC0415
 
     ds = load_dataset(hf_path, hf_name, split=hf_split, revision=revision)
     rows = ds if limit is None else ds.select(range(min(limit, len(ds))))

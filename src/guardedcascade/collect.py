@@ -48,6 +48,8 @@ class ExampleRecord(BaseModel):
     uid: str
     split: str
     stages: tuple[StageRecord, ...]
+    task: str = ""
+    prompt: str = ""  # last user message; used only by the prompt-only router baseline
 
 
 async def collect_example(
@@ -61,6 +63,7 @@ async def collect_example(
     energy: EnergyAccountant | None = None,
     max_tokens: int = 512,
     seed: int = 0,
+    task: str = "",
 ) -> ExampleRecord:
     acc = energy or NullAccountant()
     msgs = tuple(messages)
@@ -115,7 +118,8 @@ async def collect_example(
                 sc_joules=sc_j,
             )
         )
-    return ExampleRecord(uid=uid, split=split, stages=tuple(out))
+    prompt = next((m.content for m in reversed(msgs) if m.role == "user"), "")
+    return ExampleRecord(uid=uid, split=split, stages=tuple(out), task=task, prompt=prompt)
 
 
 def to_cascade_data(

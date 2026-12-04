@@ -34,9 +34,16 @@ class SyntheticCascade:
             raise ValueError("need matching qualities/costs for >= 2 stages")
 
     def sample_with_truth(self, n: int, rng: np.random.Generator) -> tuple[CascadeData, BoolArray]:
+        return self.sample_given_difficulty(rng.random(n), rng)
+
+    def sample_given_difficulty(
+        self, difficulty: npt.ArrayLike, rng: np.random.Generator
+    ) -> tuple[CascadeData, BoolArray]:
+        """Sample with caller-chosen latent difficulties (used to simulate covariate shift)."""
         q = np.asarray(self.qualities)
         k = q.size
-        d = rng.random(n)[:, None]
+        d = np.asarray(difficulty, dtype=np.float64)[:, None]
+        n = d.shape[0]
         margin = q[None, :] - d
         correct = (margin + rng.normal(0, self.model_noise, (n, k))) > 0
         logits = self.sharpness * margin[:, :-1] + rng.normal(0, self.score_noise, (n, k - 1))

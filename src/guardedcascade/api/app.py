@@ -6,6 +6,7 @@ Run with ``guardedcascade serve`` or ``uvicorn guardedcascade.api.app:create_app
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import time
 import uuid
@@ -85,6 +86,18 @@ def create_app(
             await s.backend.aclose()
 
     app = FastAPI(title="GuardedCascade", version=__version__, lifespan=lifespan)
+    keys = [k.encode() for k in st.api_key_list]
+
+    @app.middleware("http")
+    async def auth(request: Request, call_next: Any) -> Response:
+        if keys and request.url.path.startswith("/v1/"):
+            header = request.headers.get("authorization", "")
+            token = header[7:].encode() if header.lower().startswith("bearer ") else b""
+            if not any(hmac.compare_digest(token, k) for k in keys):
+                metrics.failures.labels("unauthorized").inc()
+                return _error(401, "missing or invalid API key", "authentication_error")
+        response: Response = await call_next(request)
+        return response
 
     def get_router() -> CascadeRouter:
         r = state["router"]

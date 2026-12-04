@@ -17,6 +17,8 @@ import numpy as np
 import numpy.typing as npt
 from pydantic import BaseModel, ConfigDict, Field
 
+from guardedcascade._logistic import fit_logistic, sigmoid, standardize
+
 FloatArray = npt.NDArray[np.float64]
 
 _CLIP = 1e6  # replaces ±inf signals (e.g. empty completions) with a large finite value
@@ -54,31 +56,15 @@ class Scorer(BaseModel):
     ) -> Scorer:
         """Fit P(correct | signals) with Newton's method (IRLS) and an L2 penalty."""
         x = signal_matrix(rows, signals)
-        y = np.asarray(correct, dtype=np.float64)
-        if x.shape[0] != y.shape[0] or x.shape[0] == 0:
-            raise ValueError("rows and labels must be non-empty and aligned")
-        mu = x.mean(axis=0)
-        sd = x.std(axis=0)
-        sd[sd < 1e-12] = 1.0
-        z = np.hstack([(x - mu) / sd, np.ones((x.shape[0], 1))])
-        w = np.zeros(z.shape[1])
-        reg = l2 * np.eye(z.shape[1])
-        reg[-1, -1] = 0.0  # do not penalize the bias
-        for _ in range(iters):
-            p = 1.0 / (1.0 + np.exp(-np.clip(z @ w, -30, 30)))
-            grad = z.T @ (p - y) + reg @ w
-            hess = (z * (p * (1 - p))[:, None]).T @ z + reg + 1e-9 * np.eye(z.shape[1])
-            step = np.linalg.solve(hess, grad)
-            w -= step
-            if np.abs(step).max() < 1e-8:
-                break
+        mu, sd = standardize(x)
+        coef, bias = fit_logistic((x - mu) / sd, correct, l2=l2, iters=iters)
         return cls(
             signals=tuple(signals),
             kind="logistic",
             mean=tuple(mu.tolist()),
             scale=tuple(sd.tolist()),
-            weights=tuple(w[:-1].tolist()),
-            bias=float(w[-1]),
+            weights=tuple(coef.tolist()),
+            bias=bias,
         )
 
     def score(self, rows: Sequence[Mapping[str, float]]) -> FloatArray:
@@ -86,8 +72,7 @@ class Scorer(BaseModel):
         if self.kind == "identity":
             return np.asarray(x[:, 0], dtype=np.float64)
         z = (x - np.asarray(self.mean)) / np.asarray(self.scale)
-        logits = z @ np.asarray(self.weights) + self.bias
-        return np.asarray(1.0 / (1.0 + np.exp(-np.clip(logits, -30, 30))), dtype=np.float64)
+        return sigmoid(z @ np.asarray(self.weights) + self.bias)
 
     def score_one(self, signals: Mapping[str, float]) -> float:
         return float(self.score([signals])[0])

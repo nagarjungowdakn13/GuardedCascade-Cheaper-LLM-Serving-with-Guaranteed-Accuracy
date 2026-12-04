@@ -19,6 +19,11 @@ sandbox described in Phase 6 (``docker run --network none --read-only …``).
 
 On Windows (local development only), layers 2-3 are unavailable. Layers 1, 4, 5 and 6
 still apply.
+
+**Container mode** (``backend="docker"`` or ``GC_SANDBOX=docker``) runs the same program in a
+throwaway container: ``--network none``, a read-only root filesystem, a size-limited tmpfs,
+memory/PID/CPU limits, all capabilities dropped, ``no-new-privileges`` and a non-root user.
+Use it for any multi-tenant or untrusted deployment.
 """
 
 from __future__ import annotations
@@ -114,14 +119,42 @@ def _read_capped(p: Path) -> str:
         return ""
 
 
+DOCKER_IMAGE = os.environ.get("GC_SANDBOX_IMAGE", "python:3.12-slim")
+
+
+def docker_command(host_dir: str, *, memory_mb: int, image: str = DOCKER_IMAGE) -> list[str]:
+    """argv for running ``host_dir/prog.py`` in a locked-down throwaway container."""
+    return [
+        "docker", "run", "--rm", "-i",
+        "--network", "none",
+        "--read-only",
+        "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
+        "--memory", f"{memory_mb}m", "--memory-swap", f"{memory_mb}m",
+        "--pids-limit", "64",
+        "--cpus", "1",
+        "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges",
+        "--user", "65534:65534",
+        "-v", f"{host_dir}:/sandbox:ro",
+        "-w", "/tmp",
+        image, "python", "-I", "/sandbox/prog.py",
+    ]  # fmt: skip
+
+
 def run_python(
     program: str,
     *,
     timeout_s: float = 10.0,
     memory_mb: int = 1024,
     isolate_network: bool = True,
+    backend: str | None = None,
 ) -> SandboxResult:
     """Run ``program`` in a sandboxed subprocess. ``passed`` is True iff it exits with 0."""
+    mode = backend or os.environ.get("GC_SANDBOX", "process")
+    if mode == "docker":
+        return _run_docker(program, timeout_s=timeout_s, memory_mb=memory_mb)
+    if mode != "process":
+        raise ValueError(f"unknown sandbox backend {mode!r}")
     with tempfile.TemporaryDirectory(prefix="gc-sbx-") as tmp:
         tdir = Path(tmp)
         script = tdir / "prog.py"
@@ -153,6 +186,30 @@ def run_python(
             stdout=_read_capped(out_p),
             stderr=_read_capped(err_p),
             network_isolated=net,
+        )
+
+
+def _run_docker(program: str, *, timeout_s: float, memory_mb: int) -> SandboxResult:
+    with tempfile.TemporaryDirectory(prefix="gc-sbx-") as tmp:
+        Path(tmp, "prog.py").write_text(PRELUDE + "\n" + program, encoding="utf-8")
+        os.chmod(tmp, 0o755)
+        os.chmod(Path(tmp, "prog.py"), 0o644)
+        try:
+            r = subprocess.run(
+                docker_command(tmp, memory_mb=memory_mb),
+                capture_output=True,
+                timeout=timeout_s + 15,  # container start-up overhead
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return SandboxResult(False, None, True, "", "timeout", network_isolated=True)
+        return SandboxResult(
+            passed=r.returncode == 0,
+            returncode=r.returncode,
+            timed_out=False,
+            stdout=r.stdout[:_OUTPUT_CAP].decode("utf-8", "replace"),
+            stderr=r.stderr[:_OUTPUT_CAP].decode("utf-8", "replace"),
+            network_isolated=True,
         )
 
 

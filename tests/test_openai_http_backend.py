@@ -166,7 +166,7 @@ def test_factory_builds_http_backend() -> None:
         name="qwen-small",
         backend="vllm",
         model_id="Qwen/x",
-        revision="abc",
+        revision="0123456789abcdef0123456789abcdef01234567",
         base_url="http://h:8001",
     )
     assert isinstance(build_backend(st), OpenAIHTTPBackend)

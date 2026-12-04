@@ -1,0 +1,28 @@
+# TEMPLATE: default real cascade (Qwen2.5-Instruct 0.5B / 1.5B / 7B served by vLLM).
+# Revisions are the HF commit SHAs current on 2026-12-04. The MODEL CHOICE IS PROVISIONAL:
+# confirm it fits the GPU (see HARDWARE_TODO.md, step H3), then copy to configs/cascade.yaml.
+# Alternative mid/large model if 7B does not fit: Qwen/Qwen2.5-3B-Instruct
+#   revision aa8e72537993ba99e69dfaafa59ed015b17504d1
+cascade:
+  energy: nvml
+  stages:
+    - name: qwen2.5-0.5b
+      backend: vllm
+      model_id: Qwen/Qwen2.5-0.5B-Instruct
+      revision: 7ae557604adf67be50417f59c2c2f167def9a775
+      base_url: http://127.0.0.1:8001
+      self_consistency_k: 5
+      timeout_s: 120
+    - name: qwen2.5-1.5b
+      backend: vllm
+      model_id: Qwen/Qwen2.5-1.5B-Instruct
+      revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+      base_url: http://127.0.0.1:8002
+      self_consistency_k: 5
+      timeout_s: 120
+    - name: qwen2.5-7b
+      backend: vllm
+      model_id: Qwen/Qwen2.5-7B-Instruct
+      revision: a09a35458c702b33eeacc393d103063234e8bc28
+      base_url: http://127.0.0.1:8003
+      timeout_s: 300

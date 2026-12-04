@@ -6,6 +6,7 @@ model revision so experiments are reproducible.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -43,9 +44,10 @@ class StageConfig(BaseModel):
         if self.backend != "mock":
             if self.base_url is None:
                 raise ValueError(f"stage {self.name!r}: base_url is required for {self.backend}")
-            if not self.revision:
+            if not self.revision or not re.fullmatch(r"[0-9a-f]{40}", self.revision):
                 raise ValueError(
-                    f"stage {self.name!r}: pin an exact model revision for reproducibility"
+                    f"stage {self.name!r}: pin an exact model revision (40-hex commit SHA) "
+                    "for reproducibility"
                 )
         return self
 
@@ -98,3 +100,10 @@ class ServerSettings(BaseSettings):
     request_timeout_s: float = Field(default=120.0, gt=0.0)
     max_request_bytes: int = Field(default=1_000_000, ge=1024)
     default_profile: str = "default"
+    # Comma-separated API keys. If set, /v1/* requires "Authorization: Bearer <key>".
+    # /health, /ready and /metrics stay open for orchestrators and scrapers.
+    api_keys: str = ""
+
+    @property
+    def api_key_list(self) -> list[str]:
+        return [k.strip() for k in self.api_keys.split(",") if k.strip()]

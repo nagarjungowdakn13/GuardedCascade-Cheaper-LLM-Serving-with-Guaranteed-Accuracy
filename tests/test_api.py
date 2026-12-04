@@ -140,3 +140,16 @@ def test_degradation_and_unavailable(calib_dir: Path) -> None:
         r = c.post("/v1/chat/completions", json={"messages": [{"role": "user", "content": "q"}]})
         assert r.status_code == 503
         assert c.get("/ready").status_code == 503
+
+
+def test_api_key_auth(calib_dir: Path) -> None:
+    st = ServerSettings(cascade_config=MOCK_CFG, calibration_dir=calib_dir, api_keys="k1, k2")
+    body = {"messages": [{"role": "user", "content": "x"}]}
+    with TestClient(create_app(st)) as c:
+        assert c.post("/v1/chat/completions", json=body).status_code == 401
+        bad = {"Authorization": "Bearer nope"}
+        assert c.post("/v1/chat/completions", json=body, headers=bad).status_code == 401
+        ok = {"Authorization": "Bearer k2"}
+        assert c.post("/v1/chat/completions", json=body, headers=ok).status_code == 200
+        assert c.get("/health").status_code == 200  # open for orchestrators
+        assert c.get("/metrics").status_code == 200

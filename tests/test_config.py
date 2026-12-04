@@ -24,7 +24,12 @@ def test_real_backend_requires_revision_and_url() -> None:
     with pytest.raises(ValidationError, match="revision"):
         StageConfig(name="a", backend="vllm", model_id="x", base_url="http://h:1")
     with pytest.raises(ValidationError, match="base_url"):
-        StageConfig(name="a", backend="vllm", model_id="x", revision="abc")
+        StageConfig(
+            name="a",
+            backend="vllm",
+            model_id="x",
+            revision="0123456789abcdef0123456789abcdef01234567",
+        )
 
 
 def test_unique_stage_names() -> None:

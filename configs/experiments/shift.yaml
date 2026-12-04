@@ -1,0 +1,17 @@
+# Experiment (c): calibrate on source task, deploy on target task.
+seed: 0
+cost: joules
+scorer_frac: 0.2
+signals: [mean_logprob, min_logprob, neg_entropy]
+trials: 50
+recal_sizes: [50, 100, 200, 400]
+monitor_window: 300
+pairs:
+  - [mmlu, gsm8k]
+  - [gsm8k, mmlu]
+  - [arc_challenge, mbpp]
+targets:
+  crc_alphas: [0.05]
+  ltt: [[0.05, 0.05]]
+settings:
+  grid_size: 15

@@ -1,0 +1,30 @@
+# Experiments (a) guarantee, (b) trade-off vs baselines, (d) signal ablation.
+seed: 0
+cost: joules            # joules (real NVML) | latency | tokens
+include_sc: false       # add self-consistency sampling cost to stage cost
+scorer_frac: 0.2        # slice of the calibration split used only to fit scorers
+cal_frac: 0.5           # (a): calibration fraction in each random re-split
+guarantee_trials: 200
+signals: [mean_logprob, min_logprob, neg_entropy]
+tasks: []               # empty = all collected tasks pooled; or e.g. [gsm8k]
+experiments: [guarantee, tradeoff, ablation]
+settings:
+  grid_size: 15
+  select_frac: 0.3
+  pvalue: hb
+  fwer: fixed_sequence
+targets:
+  crc_alphas: [0.01, 0.02, 0.05, 0.10]
+  ltt: [[0.01, 0.05], [0.02, 0.05], [0.05, 0.05], [0.10, 0.05]]
+ablation:
+  trials: 50
+  targets:
+    crc_alphas: []
+    ltt: [[0.02, 0.05], [0.05, 0.05]]
+  signal_sets:
+    mean_logprob: [mean_logprob]
+    min_logprob: [min_logprob]
+    neg_entropy: [neg_entropy]
+    self_consistency: [self_consistency]
+    logprob_stats: [mean_logprob, min_logprob, neg_entropy]
+    all_with_sc: [mean_logprob, min_logprob, neg_entropy, self_consistency]
