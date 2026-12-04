@@ -1,0 +1,178 @@
+[
+  {
+    "scenario": "three_stage",
+    "method": "crc",
+    "alpha": 0.02,
+    "delta": null,
+    "trials": 200,
+    "mean_true_risk": 0.013149099999999999,
+    "violation_rate": 0.075,
+    "mean_cost_frac_of_largest": 0.6551393937665542,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "three_stage",
+    "method": "crc",
+    "alpha": 0.05,
+    "delta": null,
+    "trials": 200,
+    "mean_true_risk": 0.03652825,
+    "violation_rate": 0.08,
+    "mean_cost_frac_of_largest": 0.5572932021790562,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "three_stage",
+    "method": "crc",
+    "alpha": 0.1,
+    "delta": null,
+    "trials": 200,
+    "mean_true_risk": 0.08014207500000001,
+    "violation_rate": 0.11,
+    "mean_cost_frac_of_largest": 0.46358843479936374,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "three_stage",
+    "method": "crc",
+    "alpha": 0.15,
+    "delta": null,
+    "trials": 200,
+    "mean_true_risk": 0.12304475,
+    "violation_rate": 0.085,
+    "mean_cost_frac_of_largest": 0.39823437781080867,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "three_stage",
+    "method": "ltt",
+    "alpha": 0.02,
+    "delta": 0.1,
+    "trials": 200,
+    "mean_true_risk": 0.007961875,
+    "violation_rate": 0.005,
+    "mean_cost_frac_of_largest": 0.713150595380442,
+    "infeasible_rate": 0.055
+  },
+  {
+    "scenario": "three_stage",
+    "method": "ltt",
+    "alpha": 0.05,
+    "delta": 0.1,
+    "trials": 200,
+    "mean_true_risk": 0.030619175,
+    "violation_rate": 0.0,
+    "mean_cost_frac_of_largest": 0.5718916889621103,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "three_stage",
+    "method": "ltt",
+    "alpha": 0.1,
+    "delta": 0.1,
+    "trials": 200,
+    "mean_true_risk": 0.07276047499999999,
+    "violation_rate": 0.01,
+    "mean_cost_frac_of_largest": 0.46292961983925107,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "three_stage",
+    "method": "ltt",
+    "alpha": 0.15,
+    "delta": 0.1,
+    "trials": 200,
+    "mean_true_risk": 0.11705325,
+    "violation_rate": 0.005,
+    "mean_cost_frac_of_largest": 0.3781820831508266,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "two_stage",
+    "method": "crc",
+    "alpha": 0.02,
+    "delta": null,
+    "trials": 200,
+    "mean_true_risk": 0.013940325,
+    "violation_rate": 0.1,
+    "mean_cost_frac_of_largest": 0.6915323345282584,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "two_stage",
+    "method": "crc",
+    "alpha": 0.05,
+    "delta": null,
+    "trials": 200,
+    "mean_true_risk": 0.038491475,
+    "violation_rate": 0.135,
+    "mean_cost_frac_of_largest": 0.5858020416516949,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "two_stage",
+    "method": "crc",
+    "alpha": 0.1,
+    "delta": null,
+    "trials": 200,
+    "mean_true_risk": 0.08222222500000001,
+    "violation_rate": 0.115,
+    "mean_cost_frac_of_largest": 0.48231967911937235,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "two_stage",
+    "method": "crc",
+    "alpha": 0.15,
+    "delta": null,
+    "trials": 200,
+    "mean_true_risk": 0.130353175,
+    "violation_rate": 0.15,
+    "mean_cost_frac_of_largest": 0.3983642520043602,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "two_stage",
+    "method": "ltt",
+    "alpha": 0.02,
+    "delta": 0.1,
+    "trials": 200,
+    "mean_true_risk": 0.0074826499999999995,
+    "violation_rate": 0.005,
+    "mean_cost_frac_of_largest": 0.7526056237114266,
+    "infeasible_rate": 0.02
+  },
+  {
+    "scenario": "two_stage",
+    "method": "ltt",
+    "alpha": 0.05,
+    "delta": 0.1,
+    "trials": 200,
+    "mean_true_risk": 0.026182274999999998,
+    "violation_rate": 0.0,
+    "mean_cost_frac_of_largest": 0.6284955992951334,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "two_stage",
+    "method": "ltt",
+    "alpha": 0.1,
+    "delta": 0.1,
+    "trials": 200,
+    "mean_true_risk": 0.06379725,
+    "violation_rate": 0.0,
+    "mean_cost_frac_of_largest": 0.5208331028799859,
+    "infeasible_rate": 0.0
+  },
+  {
+    "scenario": "two_stage",
+    "method": "ltt",
+    "alpha": 0.15,
+    "delta": 0.1,
+    "trials": 200,
+    "mean_true_risk": 0.107287425,
+    "violation_rate": 0.0,
+    "mean_cost_frac_of_largest": 0.4367941123461769,
+    "infeasible_rate": 0.0
+  }
+]

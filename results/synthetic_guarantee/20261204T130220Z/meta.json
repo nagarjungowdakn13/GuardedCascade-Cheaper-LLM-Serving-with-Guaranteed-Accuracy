@@ -1,0 +1,74 @@
+{
+  "created_utc": "2026-12-04T13:02:20+00:00",
+  "argv": [
+    "experiments/synthetic_guarantee.py",
+    "configs/experiments/synthetic_guarantee.yaml"
+  ],
+  "git": {
+    "commit": "4427ed6bdd9778f950ded9ebc1bdfa9d004e76f1",
+    "dirty": false
+  },
+  "hardware": {
+    "hostname": "LAPTOP-SR6GE004",
+    "platform": "Windows-11-10.0.26100-SP0",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+    "cpu_count": 12,
+    "python": "3.12.10",
+    "gpus": []
+  },
+  "packages": {
+    "guardedcascade": "0.1.0.dev0",
+    "numpy": "2.3.5",
+    "scipy": "1.18.1",
+    "pydantic": "2.14.4",
+    "vllm": null,
+    "torch": null,
+    "nvidia-ml-py": null
+  },
+  "config": {
+    "seed": 0,
+    "n_calibration": 1000,
+    "n_test": 200000,
+    "trials": 200,
+    "alphas": [
+      0.02,
+      0.05,
+      0.1,
+      0.15
+    ],
+    "deltas": [
+      0.1
+    ],
+    "settings": {
+      "grid_size": 15,
+      "select_frac": 0.3,
+      "pvalue": "hb",
+      "fwer": "fixed_sequence"
+    },
+    "scenarios": {
+      "three_stage": {
+        "qualities": [
+          0.45,
+          0.65,
+          0.85
+        ],
+        "costs": [
+          1.0,
+          3.0,
+          14.0
+        ]
+      },
+      "two_stage": {
+        "qualities": [
+          0.55,
+          0.85
+        ],
+        "costs": [
+          1.0,
+          10.0
+        ]
+      }
+    }
+  }
+}
