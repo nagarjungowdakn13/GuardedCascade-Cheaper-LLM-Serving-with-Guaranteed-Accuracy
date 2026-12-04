@@ -175,14 +175,17 @@ def experiment_tradeoff(
         )
         tag = {"alpha": target.alpha, "delta": target.delta}
         add(gc, False, **tag)
-        budget = float(gc.cost.mean())
+        # Cost-match the baselines using CALIBRATION-side cost only (never the test split).
+        budget = float(evaluate(cal, np.asarray(prof.thresholds))[1].mean())
         add(bl.empirical_threshold(cal, test, corr_t, configs, target.alpha), False, **tag)
         add(bl.frugal_cascade(cal, corr_c, test, corr_t, configs, budget), False, **tag)
-        add(bl.random_routing(test, corr_t, budget, rng), True, **tag)
+        add(bl.random_routing(cal, test, corr_t, budget, rng), True, **tag)
         add(
             bl.prompt_router(
                 roles.scorer.cascade_data(scorers, cost, include_sc),
                 roles.scorer.prompts,
+                cal,
+                roles.pool.prompts,
                 test,
                 roles.test.prompts,
                 corr_t,

@@ -126,9 +126,14 @@ def _direct_cost(test: CascadeData, stage: int) -> FloatArray:
 
 
 def random_routing(
-    test: CascadeData, correct: BoolArray, target_cost: float, rng: np.random.Generator
+    cal: CascadeData,
+    test: CascadeData,
+    correct: BoolArray,
+    target_cost: float,
+    rng: np.random.Generator,
 ) -> MethodResult:
-    c_small, c_large = _direct_cost(test, 0).mean(), _direct_cost(test, -1).mean()
+    """Mixing probability set from calibration-side costs, then applied to test queries."""
+    c_small, c_large = _direct_cost(cal, 0).mean(), _direct_cost(cal, -1).mean()
     p = float(np.clip((target_cost - c_small) / max(c_large - c_small, 1e-12), 0.0, 1.0))
     to_large = rng.random(test.n) < p
     stage = np.where(to_large, test.num_stages - 1, 0).astype(np.int64)
@@ -183,20 +188,26 @@ class PromptRouter:
 
 
 def prompt_router(
-    cal: CascadeData,
-    cal_prompts: Sequence[str],
+    fit: CascadeData,
+    fit_prompts: Sequence[str],
+    tune: CascadeData,
+    tune_prompts: Sequence[str],
     test: CascadeData,
     test_prompts: Sequence[str],
     correct: BoolArray,
     target_cost: float,
 ) -> MethodResult:
-    small_ok = cal.stage_loss[:, 0] == 0  # small answer costs nothing vs. largest
-    router = PromptRouter.fit(cal_prompts, small_ok)
-    p_cal = router.predict(cal_prompts)
-    # Choose tau so the average calibration cost matches the target.
-    taus = np.unique(np.concatenate([[-np.inf, np.inf], p_cal]))
-    cs, cl = _direct_cost(cal, 0), _direct_cost(cal, -1)
-    costs = np.array([np.where(p_cal >= t, cs, cl).mean() for t in taus])
+    """Fit the classifier on ``fit``; pick the cost-matching threshold on held-out ``tune``.
+
+    Choosing the threshold on the training data would use overconfident in-sample
+    probabilities and miss the cost target on new queries.
+    """
+    small_ok = fit.stage_loss[:, 0] == 0  # small answer costs nothing vs. largest
+    router = PromptRouter.fit(fit_prompts, small_ok)
+    p_tune = router.predict(tune_prompts)
+    taus = np.unique(np.concatenate([[-np.inf, np.inf], p_tune]))
+    cs, cl = _direct_cost(tune, 0), _direct_cost(tune, -1)
+    costs = np.array([np.where(p_tune >= t, cs, cl).mean() for t in taus])
     tau = float(taus[np.argmin(np.abs(costs - target_cost))])
     to_small = router.predict(test_prompts) >= tau
     stage = np.where(to_small, 0, test.num_stages - 1).astype(np.int64)
