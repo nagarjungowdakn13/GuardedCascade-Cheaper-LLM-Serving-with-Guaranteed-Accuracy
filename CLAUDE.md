@@ -49,6 +49,7 @@ $U run pytest -m "not slow"    # quick loop
 $U run ruff check . && $U run ruff format --check .
 $U run mypy                    # strict on src/guardedcascade
 bash scripts/hw_report.sh DIR  # read-only hardware inventory (run on compute host)
+$U sync --extra experiments --extra loadtest   # plots/smoke/locust + full mypy
 $U run guardedcascade calibrate-mock   # mock pipeline demo → calibration/mock/
 GC_CALIBRATION_DIR=calibration/mock $U run guardedcascade serve
 ```
@@ -74,8 +75,14 @@ src/guardedcascade/
   api/              app.py (FastAPI), schemas, metrics (Prometheus), logs (JSON), service (wiring)
   monitoring.py     ShiftMonitor (escalation drift, realized-loss LCB), recalibrate()
   provenance.py     git commit + hardware + package versions saved next to results
+  calibration/weighted.py  weighted CRC + density-ratio estimation (covariate shift)
+  evaluation/       records, data roles, baselines, experiment protocols, mock tasks, io guard
   cli.py            guardedcascade serve | calibrate-mock
-experiments/        YAML-configured, seeded scripts; raw results → results/<exp>/<UTC>/
+experiments/        collect, run_main (a,b,d), run_shift (c), bench_overhead (e1),
+                    export_profiles, plots; raw results → results/<exp>/<UTC>/ (mock refused)
+loadtest/           locust (e2)        deploy/   Prometheus, alerts, Grafana dashboard
+paper/              main.tex + make_numbers.py → paper/generated/ (never type numbers)
+HARDWARE_TODO.md    runbook for every step that needs the GPU host
 ```
 
 ## Conventions
@@ -94,3 +101,9 @@ experiments/        YAML-configured, seeded scripts; raw results → results/<ex
   data disjoint from the certification split. `calibrate()` enforces this for grids/paths/order;
   scorers are the caller's responsibility (see `cli.calibrate_mock`).
 - Mock energy is `energy_source="simulated"`; config validation forbids it for real backends.
+- Baselines are cost-matched and tuned on calibration-side data only (regression-tested).
+- vLLM must serve under the HF model id the client sends (`--served-model-name <model_id> <stage>`).
+- Linux tests locally: WSL Ubuntu via `scratch/wsl_test.sh` (uv in D:\tools\uv-linux, venv
+  `.venv-linux`, cache D:\tools\uv-cache-linux); run with `MSYS_NO_PATHCONV=1`.
+- Never build Docker images locally (Docker/WSL disk is on C:); CI builds them.
+- Python edits through bash heredocs mangle backslash escapes; use the Edit tool.
