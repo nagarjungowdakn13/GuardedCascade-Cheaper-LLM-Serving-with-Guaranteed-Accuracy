@@ -59,10 +59,12 @@ def run(cfg: dict[str, Any], out_dir: Path) -> Path:
             print(f"done {name} {target.method} alpha={target.alpha} delta={target.delta}")
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    with (out_dir / "raw.jsonl").open("w", encoding="utf-8") as f:
+    with (out_dir / "raw.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
-    (out_dir / "summary.json").write_text(json.dumps(summarize(rows), indent=2), encoding="utf-8")
+    (out_dir / "summary.json").write_text(
+        json.dumps(summarize(rows), indent=2), encoding="utf-8", newline="\n"
+    )
     return out_dir
 
 

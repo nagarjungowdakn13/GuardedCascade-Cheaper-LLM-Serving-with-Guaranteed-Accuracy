@@ -80,5 +80,5 @@ def collect(config: dict[str, Any] | None = None) -> dict[str, Any]:
 def write(path: Path, config: dict[str, Any] | None = None) -> dict[str, Any]:
     meta = collect(config)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    path.write_text(json.dumps(meta, indent=2), encoding="utf-8", newline="\n")
     return meta

@@ -1,0 +1,36 @@
+# Pinned dataset revisions (HF commit SHAs, looked up 2026-12-04 via the HF API).
+# Split policy: each example is assigned calibration/test by sha256(seed, uid);
+# see guardedcascade.data.tasks.assign_split. Never tune anything on the test split.
+split:
+  seed: 0
+  calibration_frac: 0.5
+
+datasets:
+  gsm8k:
+    hf_path: openai/gsm8k
+    hf_name: main
+    hf_split: test          # 1319 problems
+    revision: 740312add88f781978c0658806c59bc2815b9866
+  mmlu:
+    hf_path: cais/mmlu
+    hf_name: all
+    hf_split: test          # 14042 questions; a fixed documented subset may be used
+    revision: c30699e8356da336a370243923dbaf21066bb9fe
+    subset:
+      # If compute is limited: a deterministic per-example subsample by split hash.
+      max_examples: 3000
+  arc_challenge:
+    hf_path: allenai/ai2_arc
+    hf_name: ARC-Challenge
+    hf_split: test          # 1172 questions
+    revision: 210d026faf9955653af8916fad021475a3f00453
+  mbpp:
+    hf_path: google-research-datasets/mbpp
+    hf_name: sanitized
+    hf_split: test          # 257 problems
+    revision: 4bb6404fdc6cacfda99d4ac4205087b89d32030c
+  humaneval:
+    hf_path: openai/openai_humaneval
+    hf_name: null
+    hf_split: test          # 164 problems
+    revision: 7dce6050a7d6d172f3cc5c32aa97f52fa1a2e544
