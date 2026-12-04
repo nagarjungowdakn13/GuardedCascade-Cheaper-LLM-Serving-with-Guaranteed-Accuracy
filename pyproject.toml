@@ -72,6 +72,7 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PL", "PT", "C4", "R
 ignore = [
     "PLR0913",  # many-argument constructors are fine for config-like classes
     "PLR2004",  # magic values in comparisons: too noisy for numeric code
+    "RUF001", "RUF002", "RUF003",  # math notation (α, δ, λ, ≤) in strings/docs is intended
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -79,7 +80,7 @@ ignore = [
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src", "tests"]
+files = ["src", "tests", "experiments"]
 warn_unused_configs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
@@ -89,6 +90,10 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = ["guardedcascade.*"]
 strict = true
+
+[[tool.mypy.overrides]]
+module = ["scipy.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

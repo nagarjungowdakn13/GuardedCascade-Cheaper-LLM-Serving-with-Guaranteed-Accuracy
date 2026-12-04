@@ -1,0 +1,20 @@
+# Validation of the calibration guarantees on SYNTHETIC data (known generating process).
+# This checks the statistics code; it says nothing about real LLM cascades.
+seed: 0
+n_calibration: 1000
+n_test: 200000
+trials: 200
+alphas: [0.02, 0.05, 0.10, 0.15]
+deltas: [0.1]        # LTT confidence levels; CRC is always run as well
+settings:
+  grid_size: 15
+  select_frac: 0.3
+  pvalue: hb
+  fwer: fixed_sequence
+scenarios:
+  three_stage:
+    qualities: [0.45, 0.65, 0.85]
+    costs: [1.0, 3.0, 14.0]
+  two_stage:
+    qualities: [0.55, 0.85]
+    costs: [1.0, 10.0]
