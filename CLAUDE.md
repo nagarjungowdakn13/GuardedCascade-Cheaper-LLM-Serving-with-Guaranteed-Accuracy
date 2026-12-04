@@ -49,6 +49,8 @@ $U run pytest -m "not slow"    # quick loop
 $U run ruff check . && $U run ruff format --check .
 $U run mypy                    # strict on src/guardedcascade
 bash scripts/hw_report.sh DIR  # read-only hardware inventory (run on compute host)
+$U run guardedcascade calibrate-mock   # mock pipeline demo → calibration/mock/
+GC_CALIBRATION_DIR=calibration/mock $U run guardedcascade serve
 ```
 
 ## Architecture (current + planned)
@@ -59,17 +61,21 @@ src/guardedcascade/
   backends/
     base.py         Backend ABC: generate / logprobs / health; BackendError(retryable)
     mock.py         deterministic simulated model (difficulty × quality), fault injection
-    vllm.py         [Phase 1] OpenAI-compatible HTTP client to a vLLM server
-    llamacpp.py     [Phase 1] llama.cpp server client
-  signals/          [Phase 2] logprob stats, entropy, self-consistency, hidden-state probe
-  data/, grading/   [Phase 2] GSM8K, MMLU, ARC-C, MBPP/HumanEval loaders + graders + sandbox
-  calibration/      [Phase 3] losses, CRC, LTT (Hoeffding/binomial/HB p-values, FST/Bonferroni),
-                    joint multi-stage threshold search minimizing energy
-  router.py         [Phase 4] per-stage answer/escalate given signals + calibrated thresholds
-  energy/           [Phase 4] NVML total-energy counter / power-sampling, token-share attribution
-  api/              [Phase 4] FastAPI /v1/chat/completions, profiles, metrics, JSON logging
-  monitoring/       [Phase 4/5] escalation-rate + realized-loss drift detection, recalibration
-experiments/        [Phase 5] YAML-configured, seeded scripts; raw results → results/
+    openai_http.py  streaming client for vLLM / llama.cpp OpenAI-compatible servers
+  signals/          features.py (logprob stats, top-k entropy, self-consistency), scorer.py
+  grading/          extract.py (numeric / choice / code), sandbox.py (code execution)
+  data/tasks.py     Example schema, prompts, row converters, hash splits, grade()
+  calibration/      cascade.py (data + vectorized eval), crc.py, ltt.py, pvalues.py, fwer.py,
+                    grid.py (grids/paths/Pareto), api.py (calibrate → CalibrationProfile),
+                    synthetic.py (test-only generator)
+  collect.py        run all stages per labelled example → ExampleRecord → CascadeData
+  router.py         CascadeRouter: per-stage answer/escalate, degradation, profile selection
+  energy/           meters.py (NVML counter, power sampling, EnergyLedger), accountants
+  api/              app.py (FastAPI), schemas, metrics (Prometheus), logs (JSON), service (wiring)
+  monitoring.py     ShiftMonitor (escalation drift, realized-loss LCB), recalibrate()
+  provenance.py     git commit + hardware + package versions saved next to results
+  cli.py            guardedcascade serve | calibrate-mock
+experiments/        YAML-configured, seeded scripts; raw results → results/<exp>/<UTC>/
 ```
 
 ## Conventions
@@ -82,3 +88,9 @@ experiments/        [Phase 5] YAML-configured, seeded scripts; raw results → r
 - Tests: pytest + hypothesis; `@pytest.mark.slow` for long statistical tests and
   `@pytest.mark.gpu` for anything needing real hardware (never in CI).
 - Commit messages: imperative, prefixed by phase, e.g. `phase0: scaffold repo`.
+- Write result files with `newline="
+"` (Windows would otherwise emit CRLF).
+- Anything data-dependent in calibration (grids, paths, Pareto order, scorer fitting) must use
+  data disjoint from the certification split. `calibrate()` enforces this for grids/paths/order;
+  scorers are the caller's responsibility (see `cli.calibrate_mock`).
+- Mock energy is `energy_source="simulated"`; config validation forbids it for real backends.

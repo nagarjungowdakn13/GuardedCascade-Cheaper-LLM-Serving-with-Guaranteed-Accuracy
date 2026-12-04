@@ -14,39 +14,39 @@ Every phase ends with: tests passing → PROGRESS.md updated → commit → summ
       difficulty × quality model and fault injection; tests incl. property tests
 
 ## Phase 1: backend layer + single-model serving end to end on the college server
-- [ ] vLLM backend (OpenAI-compatible HTTP client, logprobs, retries, timeouts)
-- [ ] llama.cpp server backend
-- [ ] Contract tests run against mock HTTP transports (CPU) and real servers (`@gpu`)
-- [ ] Remote setup script: uv venv inside `$GC_REMOTE_DIR`, HF cache inside it, tmux launch
-      of vLLM with `--gpu-memory-utilization ≤ 0.5` (ask before exceeding)
+- [~] vLLM backend (OpenAI-compatible streaming client, logprobs, TTFT, retries, timeouts): fake-transport tests pass; untested on a real server
+- [~] llama.cpp server backend (same client, per-sample requests): untested on a real server
+- [~] Contract tests against fake HTTP transports (done); against real servers (`@gpu`): pending
+- [~] Remote scripts written (`scripts/remote/`: env confinement, setup, tmux vLLM launch capped at
+      0.45 GPU memory, refuses >0.5 without opt-in). Not run yet (no SSH)
 - [ ] Choose cascade models from the hardware report; pin HF revisions in `configs/`
 - [ ] Single-model end-to-end smoke test on real hardware; raw output saved
 
 ## Phase 2: difficulty signals, data loaders, graders
-- [ ] Signals: mean/min token logprob, predictive entropy (top-k), self-consistency over k
-      samples (cost accounted), optional hidden-state probe (fit on calibration split only)
-- [ ] Loaders with fixed seeded calibration/test splits: GSM8K, MMLU (documented subset),
-      ARC-Challenge, MBPP (and/or HumanEval)
-- [ ] Graders: numeric extraction (GSM8K), letter choice (MMLU/ARC), sandboxed code execution
-      (subprocess, timeout, rlimits, no network)
+- [x] Signals: mean/min token logprob, top-k predictive entropy, self-consistency (cost accounted),
+      logistic Scorer fit on non-certification data
+- [ ] Optional hidden-state probe (needs offline HF forward passes; deferred)
+- [~] Converters + hash-based stable splits + pinned dataset revisions (configs/datasets.yaml);
+      offline-tested on fixture rows; real downloads not yet exercised
+- [x] Graders: numeric (GSM8K), letter choice (MMLU/ARC), sandboxed code execution (MBPP/HumanEval)
+      (rlimit + unshare paths only exercised on Linux CI, not on Windows dev box)
 
 ## Phase 3: calibration (the heart)
-- [ ] Losses: cascade-vs-largest 0/1 loss; general bounded loss in [0, B]
-- [ ] Conformal Risk Control (expected-loss guarantee, monotone loss in λ)
-- [ ] Learn-then-Test: Hoeffding, binomial (exact), Hoeffding–Bentkus p-values;
-      Bonferroni and fixed-sequence testing (high-probability guarantee)
-- [ ] Joint multi-stage threshold calibration choosing the min-energy valid configuration
-- [ ] Synthetic-data empirical-guarantee tests over many random splits
-- [ ] docs/guarantees.md: statement, assumptions (exchangeability), what each mode gives
+- [x] Losses: cascade-vs-largest 0/1 loss; general bounded loss in [0, B]
+- [x] Conformal Risk Control along monotone paths with per-sample monotonization
+- [x] Learn-then-Test: Hoeffding, binomial, Hoeffding–Bentkus; Bonferroni + fixed-sequence
+- [x] Joint multi-stage calibration choosing the min-cost valid configuration (disjoint selection split)
+- [x] Synthetic-data empirical-guarantee tests over many random splits (+ negative control)
+- [x] docs/guarantees.md
 
 ## Phase 4: cascade router, API, energy accounting, metrics
-- [ ] Router (per-stage answer vs escalate), graceful degradation on backend failure
-- [ ] Energy: NVML total-energy counter (fallback: power sampling), token-share attribution
-      under batching (documented); TTFT, end-to-end latency, tokens
-- [ ] FastAPI OpenAI-compatible `/v1/chat/completions`, risk profile per request, response
-      metadata (answering stage, joules), validation, timeouts, JSON logs
-- [ ] Prometheus metrics; shift monitor (escalation rate, realized loss) + alerting
-- [ ] Mitigation: periodic and/or weighted conformal recalibration
+- [x] Router (per-stage answer vs escalate), graceful degradation on backend failure
+- [~] Energy: NVML counter / power-sampling readers + token-share ledger (unit-tested with fake
+      readers; NVML paths untested on real GPU); TTFT, latency, tokens recorded
+- [x] FastAPI OpenAI-compatible `/v1/chat/completions`, risk profile per request, metadata,
+      validation, size limit, timeouts, JSON logs (verified live on mock)
+- [x] Prometheus metrics; shift monitor (escalation drift, realized-loss LCB) + alert gauges
+- [~] Mitigation: `recalibrate()` + hot-swap implemented; weighted conformal and evaluation in Phase 5
 
 ## Phase 5: experiments (all raw results saved, plots from saved results only)
 - [ ] (a) empirical loss vs target over many random splits
