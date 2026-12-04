@@ -3,7 +3,7 @@
 #   docker build -t guardedcascade:local .
 #   docker run --rm -p 127.0.0.1:8000:8000 guardedcascade:local
 
-FROM python:3.12-slim AS build
+FROM python:3.15-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /usr/local/bin/uv
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
@@ -14,7 +14,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-editable --extra gpu
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 LABEL org.opencontainers.image.title="GuardedCascade" \
       org.opencontainers.image.description="LLM cascade serving with conformal risk control" \
       org.opencontainers.image.licenses="Apache-2.0"
