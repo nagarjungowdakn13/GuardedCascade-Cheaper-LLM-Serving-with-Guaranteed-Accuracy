@@ -111,6 +111,7 @@ def create_app(
         if m is None or m.profile is not r.profiles[profile]:
             m = ShiftMonitor(r.profiles[profile])
             monitors[profile] = m
+            metrics.target_alpha.labels(profile).set(m.profile.target.alpha)
         return m
 
     def observe(routed: RoutedResult, r: CascadeRouter) -> None:

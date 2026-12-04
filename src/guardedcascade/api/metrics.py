@@ -63,6 +63,9 @@ class Metrics:
         self.drift_alert = Gauge(
             "gc_drift_alert", "1 if the shift monitor raises an alert", ["profile"], registry=r
         )
+        self.target_alpha = Gauge(
+            "gc_profile_target_alpha", "Risk target alpha of each profile", ["profile"], registry=r
+        )
         self.loss_lcb = Gauge(
             "gc_realized_loss_lcb",
             "Lower confidence bound on realized loss",

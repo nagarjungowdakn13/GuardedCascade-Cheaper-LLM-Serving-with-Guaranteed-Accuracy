@@ -1,0 +1,25 @@
+# Real cascade inside docker compose (--profile gpu): stages reach the vllm-* services by name.
+# Same models/revisions as cascade.qwen2.5.template.yaml; PROVISIONAL until HARDWARE_TODO.md H3.
+cascade:
+  energy: nvml
+  stages:
+    - name: qwen2.5-0.5b
+      backend: vllm
+      model_id: Qwen/Qwen2.5-0.5B-Instruct
+      revision: 7ae557604adf67be50417f59c2c2f167def9a775
+      base_url: http://vllm-small:8000
+      self_consistency_k: 5
+      timeout_s: 120
+    - name: qwen2.5-1.5b
+      backend: vllm
+      model_id: Qwen/Qwen2.5-1.5B-Instruct
+      revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+      base_url: http://vllm-medium:8000
+      self_consistency_k: 5
+      timeout_s: 120
+    - name: qwen2.5-7b
+      backend: vllm
+      model_id: Qwen/Qwen2.5-7B-Instruct
+      revision: a09a35458c702b33eeacc393d103063234e8bc28
+      base_url: http://vllm-large:8000
+      timeout_s: 300

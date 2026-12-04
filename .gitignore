@@ -39,3 +39,4 @@ calibration/mock/
 
 # Mock / smoke-test experiment outputs (never results)
 scratch/
+.venv-linux/

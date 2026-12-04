@@ -36,6 +36,9 @@ gpu = [
 vllm = [
     "vllm>=0.6; sys_platform == 'linux'",
 ]
+loadtest = [
+    "locust>=2.29",
+]
 experiments = [
     "matplotlib>=3.8",
     "datasets>=2.19",
@@ -82,7 +85,7 @@ ignore = [
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src", "tests", "experiments"]
+files = ["src", "tests", "experiments", "loadtest", "deploy"]
 warn_unused_configs = true
 warn_redundant_casts = true
 warn_unused_ignores = true

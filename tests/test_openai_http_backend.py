@@ -170,3 +170,20 @@ def test_factory_builds_http_backend() -> None:
         base_url="http://h:8001",
     )
     assert isinstance(build_backend(st), OpenAIHTTPBackend)
+
+
+async def test_health_detects_served_model_mismatch() -> None:
+    def served(ids: list[str]) -> Any:
+        def handler(r: httpx.Request) -> httpx.Response:
+            if r.url.path == "/v1/models":
+                return httpx.Response(200, json={"data": [{"id": i} for i in ids]})
+            return httpx.Response(200)
+
+        return handler
+
+    assert (await make(served(["m", "alias"])).health()).state == HealthState.OK
+    bad = await make(served(["other"])).health()
+    assert bad.state == HealthState.DEGRADED
+    assert "served-model-name" in (bad.detail or "")
+    # llama.cpp ignores the model field, so no check there.
+    assert (await make(served(["other"]), flavor="llamacpp").health()).state == HealthState.OK

@@ -1,0 +1,46 @@
+groups:
+  - name: guardedcascade
+    rules:
+      - alert: GuaranteeDriftSuspected
+        expr: max by (profile) (gc_drift_alert) == 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Shift monitor alert for profile {{ $labels.profile }}"
+          description: >-
+            Escalation rates or realized loss deviate significantly from calibration.
+            The statistical guarantee may no longer hold; recalibrate on recent labelled data.
+      - alert: RealizedLossAboveTarget
+        expr: max by (profile) (gc_realized_loss_lcb) > on (profile) max by (profile) (gc_profile_target_alpha)
+        for: 0m
+        labels: {severity: critical}
+        annotations:
+          summary: "Realized loss significantly above target for {{ $labels.profile }}"
+          description: >-
+            The 95% lower confidence bound on realized loss from labelled feedback exceeds
+            the profile's alpha. The guarantee is violated in production: recalibrate or
+            switch traffic to always-largest.
+      - alert: BackendErrors
+        expr: sum by (stage) (rate(gc_backend_errors_total[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Stage {{ $labels.stage }} failing (requests degrade or escalate)"
+      - alert: DegradedAnswers
+        expr: sum(rate(gc_requests_total{degraded="True"}[5m])) > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Answers served without guarantee (final stage unavailable)"
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(gc_request_latency_seconds_bucket[5m]))) > 30
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 end-to-end latency above 30s"
+      - alert: RequestFailures
+        expr: sum(rate(gc_request_failures_total{reason=~"timeout|unavailable"}[5m])) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Requests timing out or failing on all stages"

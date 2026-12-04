@@ -189,11 +189,11 @@ def test_split_assignment_is_stable_and_balanced() -> None:
 
 
 def test_docker_command_is_locked_down() -> None:
-    cmd = docker_command("/tmp/x", memory_mb=256)
+    cmd = docker_command("/tmp/x", memory_mb=256, timeout_s=7)
     joined = " ".join(cmd)
     flags = (
         "--network none", "--read-only", "--cap-drop ALL", "--pids-limit 64",
-        "no-new-privileges", "--memory 256m", "/tmp/x:/sandbox:ro", "python -I",
+        "no-new-privileges", "--memory 256m", "/tmp/x:/sandbox:ro", "timeout -s KILL 7 python -I",
     )  # fmt: skip
     for flag in flags:
         assert flag in joined
@@ -202,3 +202,26 @@ def test_docker_command_is_locked_down() -> None:
 def test_unknown_sandbox_backend() -> None:
     with pytest.raises(ValueError, match="unknown sandbox"):
         run_python("pass", backend="vm")
+
+
+needs_docker = pytest.mark.skipif(
+    os.environ.get("GC_TEST_DOCKER") != "1", reason="set GC_TEST_DOCKER=1 (CI docker job)"
+)
+
+
+@needs_docker
+def test_docker_sandbox_runs_and_isolates() -> None:
+    ok = run_python("assert sum(range(4)) == 6", backend="docker", timeout_s=20)
+    assert ok.passed, ok.stderr
+    assert not run_python("assert False", backend="docker", timeout_s=20).passed
+    net = run_python(
+        "import urllib.request\nurllib.request.urlopen('http://1.1.1.1', timeout=3)",
+        backend="docker",
+        timeout_s=20,
+    )
+    assert not net.passed
+    fs = run_python("open('/etc/evil', 'w').write('x')", backend="docker", timeout_s=20)
+    assert not fs.passed
+    loop = run_python("while True: pass", backend="docker", timeout_s=3)
+    assert not loop.passed
+    assert loop.timed_out

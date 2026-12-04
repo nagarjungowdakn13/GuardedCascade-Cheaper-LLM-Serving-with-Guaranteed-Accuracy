@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +15,9 @@ concurrency:
 
 jobs:
   check:
+    name: lint, types, tests (py${{ matrix.python }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -25,12 +28,47 @@ jobs:
         with:
           enable-cache: true
       - name: Install
-        run: uv sync --python ${{ matrix.python }} --locked
+        run: uv sync --python ${{ matrix.python }} --locked --extra experiments --extra loadtest
       - name: Lint
         run: |
           uv run ruff check .
           uv run ruff format --check .
       - name: Typecheck
         run: uv run mypy
-      - name: Unit tests (CPU, mock backend)
+      - name: Tests (CPU, mock backend; includes slow statistical tests)
         run: uv run pytest -m "not gpu"
+
+  docker:
+    name: image build + container smoke test + docker sandbox
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t guardedcascade:ci .
+      - name: Validate compose file (all profiles)
+        run: GRAFANA_ADMIN_PASSWORD=ci docker compose --profile gpu --profile setup config -q
+      - name: Calibrate mock cascade inside the image
+        run: |
+          mkdir -p cal && chmod 777 cal
+          docker run --rm -v "$PWD/cal:/calibration" guardedcascade:ci \
+            calibrate-mock --out /calibration --n 1000
+      - name: Serve and query
+        run: |
+          docker run -d --name gc -p 127.0.0.1:8000:8000 -v "$PWD/cal:/calibration:ro" \
+            -e GC_DEFAULT_PROFILE=a0.1-d0.1 --read-only --cap-drop ALL guardedcascade:ci
+          for i in $(seq 1 30); do curl -sf localhost:8000/ready && break; sleep 1; done
+          curl -sf localhost:8000/v1/chat/completions -H 'Content-Type: application/json' \
+            -d '{"messages":[{"role":"user","content":"What is 6*7?"}]}' | tee out.json
+          python3 -c "import json; d=json.load(open('out.json')); assert d['guardedcascade']['answered_by']"
+          curl -sf localhost:8000/metrics | grep -q gc_requests_total
+          test "$(docker inspect -f '{{.State.Health.Status}}' gc)" != unhealthy
+      - name: Container logs
+        if: always()
+        run: docker logs gc || true
+      - uses: astral-sh/setup-uv@v5
+      - name: Docker sandbox tests
+        run: |
+          docker pull python:3.12-slim
+          uv sync --locked
+          GC_TEST_DOCKER=1 uv run pytest tests/test_grading.py -k docker -v

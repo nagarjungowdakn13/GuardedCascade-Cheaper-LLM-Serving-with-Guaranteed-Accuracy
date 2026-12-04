@@ -1,0 +1,125 @@
+# GuardedCascade stack: router/API + Prometheus + Grafana (+ optional vLLM model servers).
+#
+# Mock cascade (no GPU):
+#   docker compose --profile setup run --rm calibrate     # one-off: writes ./calibration/mock
+#   docker compose up -d                                   # API :8000, Prometheus :9090, Grafana :3000
+#
+# Real cascade on a GPU host (requires NVIDIA Container Toolkit), see HARDWARE_TODO.md (H11):
+#   docker compose --profile gpu up -d     # adds vllm-* and guardedcascade-gpu (API on :8010)
+# guardedcascade-gpu reads calibration profiles from ./calibration/real (export_profiles.py).
+#
+# All ports bind to 127.0.0.1. Put a TLS-terminating reverse proxy in front for remote access.
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  tmpfs: ["/tmp:size=64m"]
+  restart: unless-stopped
+
+services:
+  guardedcascade:
+    <<: *hardening
+    build: .
+    image: guardedcascade:local
+    environment:
+      GC_CASCADE_CONFIG: ${GC_CASCADE_CONFIG:-/app/configs/cascade.mock.yaml}
+      GC_CALIBRATION_DIR: /calibration
+      GC_DEFAULT_PROFILE: ${GC_DEFAULT_PROFILE:-a0.1-d0.1}
+      GC_API_KEYS: ${GC_API_KEYS:-}
+      GC_LOG_LEVEL: ${GC_LOG_LEVEL:-INFO}
+    volumes:
+      - ${GC_CALIBRATION_HOST_DIR:-./calibration/mock}:/calibration:ro
+    ports: ["127.0.0.1:8000:8000"]
+
+  guardedcascade-gpu:
+    <<: *hardening
+    profiles: ["gpu"]
+    image: guardedcascade:local
+    build: .
+    environment:
+      GC_CASCADE_CONFIG: /app/configs/cascade.docker.yaml
+      GC_CALIBRATION_DIR: /calibration
+      GC_DEFAULT_PROFILE: ${GC_DEFAULT_PROFILE:-a0.05-d0.05}
+      GC_API_KEYS: ${GC_API_KEYS:-}
+      GC_LOG_LEVEL: ${GC_LOG_LEVEL:-INFO}
+    volumes:
+      - ./calibration/real:/calibration:ro
+    ports: ["127.0.0.1:8010:8000"]
+    depends_on: [vllm-small, vllm-medium, vllm-large]
+    deploy:
+      resources:
+        reservations:
+          # "utility" exposes NVML for energy counters; the router itself uses no GPU memory.
+          devices: [{driver: nvidia, count: 1, capabilities: [utility]}]
+
+  calibrate:
+    profiles: ["setup"]
+    image: guardedcascade:local
+    build: .
+    entrypoint: ["guardedcascade", "calibrate-mock", "--out", "/calibration", "--n", "3000"]
+    volumes: ["./calibration/mock:/calibration"]
+    user: "${UID:-10001}"
+
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./deploy/prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+
+  # ---- optional model servers (GPU host only) -------------------------------------------
+  # Memory fractions must sum to the share of the GPU you are allowed to use (<= 0.5 on the
+  # shared college server unless explicitly approved). They are PROVISIONAL: 0.30 for a 7B
+  # bf16 model needs a >= 48 GB card. Re-derive them from the hardware report (HARDWARE_TODO
+  # H3). Revisions match configs/cascade.docker.yaml.
+  vllm-small: &vllm
+    profiles: ["gpu"]
+    image: vllm/vllm-openai:v0.6.6
+    command: >
+      --model Qwen/Qwen2.5-0.5B-Instruct --revision 7ae557604adf67be50417f59c2c2f167def9a775
+      --served-model-name Qwen/Qwen2.5-0.5B-Instruct qwen2.5-0.5b --gpu-memory-utilization 0.08 --max-model-len 4096
+      --max-logprobs 20 --seed 0
+    environment: {HF_HOME: /hf}
+    volumes: ["${HF_HOST_CACHE:-./.cache/hf}:/hf"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    restart: unless-stopped
+
+  vllm-medium:
+    <<: *vllm
+    command: >
+      --model Qwen/Qwen2.5-1.5B-Instruct --revision 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+      --served-model-name Qwen/Qwen2.5-1.5B-Instruct qwen2.5-1.5b --gpu-memory-utilization 0.12 --max-model-len 4096
+      --max-logprobs 20 --seed 0
+
+  vllm-large:
+    <<: *vllm
+    command: >
+      --model Qwen/Qwen2.5-7B-Instruct --revision a09a35458c702b33eeacc393d103063234e8bc28
+      --served-model-name Qwen/Qwen2.5-7B-Instruct qwen2.5-7b --gpu-memory-utilization 0.30 --max-model-len 4096
+      --max-logprobs 20 --seed 0
+
+volumes:
+  prometheus-data:
+  grafana-data:

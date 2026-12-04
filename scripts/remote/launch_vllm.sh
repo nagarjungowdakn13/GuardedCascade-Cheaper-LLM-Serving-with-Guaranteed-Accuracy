@@ -25,7 +25,7 @@ fi
 log="$GC_REMOTE_DIR/logs/vllm-$name-$(date -u +%Y%m%dT%H%M%SZ).log"
 tmux new-session -d -s "$session" \
   "cd '$GC_REMOTE_DIR' && source scripts/remote/env.sh && \
-   uv run vllm serve '$model' --revision '$rev' --served-model-name '$name' \
+   uv run vllm serve '$model' --revision '$rev' --served-model-name '$model' '$name' \
      --host 127.0.0.1 --port '$port' --gpu-memory-utilization '$frac' \
      --max-model-len 4096 --max-logprobs 20 --seed 0 2>&1 | tee '$log'"
 echo "started $session on 127.0.0.1:$port (log: $log)"

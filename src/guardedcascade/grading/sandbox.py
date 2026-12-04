@@ -1,8 +1,8 @@
 """Sandboxed execution of model-generated Python (MBPP / HumanEval grading).
 
 Layers of defence. The threat model is buggy or overreaching model output, not a
-determined attacker. For untrusted multi-tenant use, run the whole grader in the container
-sandbox described in Phase 6 (``docker run --network none --read-only …``).
+determined attacker. For untrusted multi-tenant use, use container mode (below). See
+docs/security.md for the full threat model.
 
 1. **Separate process** with a wall-clock timeout; the whole process group is killed on
    expiry.
@@ -35,6 +35,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import uuid
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -122,10 +123,21 @@ def _read_capped(p: Path) -> str:
 DOCKER_IMAGE = os.environ.get("GC_SANDBOX_IMAGE", "python:3.12-slim")
 
 
-def docker_command(host_dir: str, *, memory_mb: int, image: str = DOCKER_IMAGE) -> list[str]:
-    """argv for running ``host_dir/prog.py`` in a locked-down throwaway container."""
+def docker_command(
+    host_dir: str,
+    *,
+    memory_mb: int,
+    timeout_s: float = 10.0,
+    name: str = "gc-sbx",
+    image: str = DOCKER_IMAGE,
+) -> list[str]:
+    """argv for running ``host_dir/prog.py`` in a locked-down throwaway container.
+
+    The time limit is enforced *inside* the container (coreutils ``timeout -s KILL``), so a
+    runaway program dies even if the docker client is interrupted.
+    """
     return [
-        "docker", "run", "--rm", "-i",
+        "docker", "run", "--rm", "--name", name,
         "--network", "none",
         "--read-only",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
@@ -137,7 +149,7 @@ def docker_command(host_dir: str, *, memory_mb: int, image: str = DOCKER_IMAGE) 
         "--user", "65534:65534",
         "-v", f"{host_dir}:/sandbox:ro",
         "-w", "/tmp",
-        image, "python", "-I", "/sandbox/prog.py",
+        image, "timeout", "-s", "KILL", f"{timeout_s:g}", "python", "-I", "/sandbox/prog.py",
     ]  # fmt: skip
 
 
@@ -190,23 +202,30 @@ def run_python(
 
 
 def _run_docker(program: str, *, timeout_s: float, memory_mb: int) -> SandboxResult:
+    name = f"gc-sbx-{uuid.uuid4().hex[:16]}"
     with tempfile.TemporaryDirectory(prefix="gc-sbx-") as tmp:
         Path(tmp, "prog.py").write_text(PRELUDE + "\n" + program, encoding="utf-8")
-        os.chmod(tmp, 0o755)
+        os.chmod(tmp, 0o755)  # readable by the container's nobody user (mounted read-only)
         os.chmod(Path(tmp, "prog.py"), 0o644)
+        cmd = docker_command(tmp, memory_mb=memory_mb, timeout_s=timeout_s, name=name)
         try:
             r = subprocess.run(
-                docker_command(tmp, memory_mb=memory_mb),
+                cmd,
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
-                timeout=timeout_s + 15,  # container start-up overhead
+                timeout=timeout_s + 30,  # container start-up overhead; inner timeout kills first
                 check=False,
             )
         except subprocess.TimeoutExpired:
+            subprocess.run(
+                ["docker", "rm", "-f", name], capture_output=True, timeout=30, check=False
+            )
             return SandboxResult(False, None, True, "", "timeout", network_isolated=True)
+        timed_out = r.returncode in (124, 137)  # timeout(1) / SIGKILL
         return SandboxResult(
             passed=r.returncode == 0,
             returncode=r.returncode,
-            timed_out=False,
+            timed_out=timed_out,
             stdout=r.stdout[:_OUTPUT_CAP].decode("utf-8", "replace"),
             stderr=r.stderr[:_OUTPUT_CAP].decode("utf-8", "replace"),
             network_isolated=True,

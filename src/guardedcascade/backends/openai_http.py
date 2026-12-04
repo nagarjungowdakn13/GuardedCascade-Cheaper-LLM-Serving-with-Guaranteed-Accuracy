@@ -226,10 +226,31 @@ class OpenAIHTTPBackend(Backend):
         except httpx.HTTPError as e:
             return HealthStatus(state=HealthState.DOWN, model=self.name, detail=repr(e)[:200])
         if r.status_code == 200:
+            served = await self._served_models() if self.flavor == "vllm" else None
+            if served is not None and self.model_id not in served:
+                # vLLM rejects requests whose "model" is not a served name: surface it here
+                # (via /ready) instead of failing every request.
+                return HealthStatus(
+                    state=HealthState.DEGRADED,
+                    model=self.name,
+                    detail=f"server serves {sorted(served)}, not {self.model_id!r}; "
+                    "launch vLLM with --served-model-name <model_id>",
+                )
             return HealthStatus(state=HealthState.OK, model=self.name)
         if r.status_code == 503:  # llama.cpp: model still loading
             return HealthStatus(state=HealthState.DEGRADED, model=self.name, detail="loading")
         return HealthStatus(state=HealthState.DOWN, model=self.name, detail=f"HTTP {r.status_code}")
+
+    async def _served_models(self) -> set[str] | None:
+        """Model ids listed by ``/v1/models``, or None if the endpoint gives no usable answer."""
+        try:
+            r = await self._client.get("/v1/models", timeout=5.0)
+            data = r.json().get("data") if r.status_code == 200 else None
+        except (httpx.HTTPError, ValueError, AttributeError):
+            return None
+        if not isinstance(data, list):
+            return None
+        return {str(m["id"]) for m in data if isinstance(m, dict) and "id" in m}
 
     async def aclose(self) -> None:
         await self._client.aclose()

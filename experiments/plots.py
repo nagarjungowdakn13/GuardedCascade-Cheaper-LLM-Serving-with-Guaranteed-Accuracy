@@ -85,7 +85,7 @@ def finish(fig: Any, run: Path, name: str, rows: list[dict[str, Any]], tight: bo
     if rows:
         keys = list(dict.fromkeys(k for r in rows for k in r))
         with (out / f"{name}.csv").open("w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=keys)
+            w = csv.DictWriter(f, fieldnames=keys, lineterminator="\n")
             w.writeheader()
             w.writerows(rows)
     print(out / f"{name}.png")
