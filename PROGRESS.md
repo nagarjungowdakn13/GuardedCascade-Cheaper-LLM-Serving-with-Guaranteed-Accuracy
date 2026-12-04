@@ -12,9 +12,9 @@ has run on the college server yet, because SSH to it is still unavailable (see "
 | 2 Signals / data / graders | done on CPU | real dataset downloads not yet exercised; hidden-state probe deferred |
 | 3 Calibration | done | CRC + LTT; guarantees verified empirically on synthetic data |
 | 4 Router / API / energy / metrics | done on mock | NVML energy paths untested on a real GPU |
-| 5 Experiments | not started | needs the GPU host |
-| 6 Hardening (Docker, Grafana, locust) | not started | |
-| 7 Docs / paper | partial | `docs/guarantees.md` written |
+| 5 Experiments | code done, mock-tested | real runs need the GPU host (HARDWARE_TODO.md H8-H10) |
+| 6 Hardening (Docker, Grafana, locust) | done, not built locally | image build verified only in CI (Docker disk is on C:) |
+| 7 Docs / paper | done except results | README, docs/, paper skeleton with generated numbers |
 
 ## What works (verified)
 - `uv run pytest`: **113 passed, 1 skipped** (the POSIX-only rlimit test is skipped on Windows), about 2 minutes.
@@ -30,7 +30,7 @@ has run on the college server yet, because SSH to it is still unavailable (see "
   - CRC: mean true risk is below α everywhere (e.g. α=0.05 → 0.0365 three-stage / 0.0385
     two-stage). Per-draw violation rates are 7.5–15%, as expected for a marginal guarantee.
   - LTT (δ=0.1): violation rate 0–1% in every setting, so conservative as expected.
-  - Cost relative to always-largest: 40–75% depending on α (synthetic cost model).
+  - Cost relative to always-largest: 38–75% depending on α (synthetic cost model).
 
 ## Broken / blocked / not yet verified
 - **SSH:** `ssh college-server` → `Could not resolve hostname college-server`. The home server has no
@@ -58,6 +58,11 @@ curl -s localhost:8000/v1/chat/completions -H 'Content-Type: application/json' \
 # once SSH works:
 ssh college-server 'bash -s' -- "$DEV/guardedcascade" < scripts/hw_report.sh
 ```
+
+## 2026-12-04 update
+- Full suite passes on Linux (WSL Ubuntu, 123 tests) and Windows; ruff + mypy strict clean.
+- Fixed: test-split leak in baseline cost-matching; vLLM served-model-name mismatch; docker sandbox orphaned containers.
+- All hardware steps: see HARDWARE_TODO.md.
 
 ## Next steps (in order)
 1. The user fixes SSH and provides the dev folder path, then run `hw_report.sh` and report the hardware.

@@ -1,0 +1,122 @@
+% GuardedCascade paper skeleton.
+% EVERY number comes from \gcnum{key} or a generated table, produced from results files by
+%   uv run python paper/make_numbers.py
+% Experiments that have not been run print as [not run]. Do not type numbers into this file.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage[capitalise]{cleveref}
+\usepackage{xcolor}
+
+\input{generated/numbers.tex}
+\newtheorem{proposition}{Proposition}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{GuardedCascade: Energy-Efficient LLM Cascades\\with Distribution-Free Accuracy Guarantees}
+\author{\todo{authors}}
+\date{\todo{date}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Routing each query through a cascade of increasingly large language models, and escalating
+only when the smaller model seems unreliable, can cut inference energy substantially. But
+the escalation thresholds are usually tuned heuristically and come with no guarantee on
+the accuracy given up. We present GuardedCascade, a serving system that calibrates
+multi-stage escalation thresholds with conformal risk control (CRC) and Learn-then-Test
+(LTT). An operator states a target such as ``the accuracy loss relative to always using
+the largest model is at most $\alpha$, with probability at least $1-\delta$''; GuardedCascade
+then minimizes measured GPU energy subject to that guarantee, which holds in finite samples
+without distributional assumptions beyond exchangeability. On \gcnum{main.ntest} held-out
+queries, at $\alpha=0.05$, $\delta=0.05$, GuardedCascade uses \gcnum{main.headline.saving}
+less energy than always using the largest model, with an accuracy drop of
+\gcnum{main.headline.accdrop} percentage points. \todo{finalize after experiments}
+\end{abstract}
+
+\section{Introduction}
+\todo{Motivation: energy and cost of LLM serving; cascades; the missing guarantee.}
+Contributions:
+(i) a reduction of cascade escalation to risk control with a loss that upper-bounds the
+accuracy drop relative to the largest model (\cref{sec:loss});
+(ii) multi-stage calibration via CRC along monotone threshold paths and LTT over a grid,
+with data splitting for configuration selection (\cref{sec:method});
+(iii) a production serving system with NVML energy accounting, shift monitoring and
+OpenAI-compatible APIs (\cref{sec:system});
+(iv) an evaluation on reasoning, knowledge and code benchmarks with baselines from the
+routing literature (\cref{sec:exp}).
+
+\section{Related work}
+Conformal prediction and risk control~\cite{bates2021rcps,angelopoulos2024crc,angelopoulos2021ltt};
+conformal methods under covariate shift~\cite{tibshirani2019covariate}. LLM cascades and
+routers: FrugalGPT~\cite{chen2023frugalgpt} learns a scorer and budgeted thresholds;
+RouteLLM~\cite{ong2024routellm} routes from the prompt alone. Neither provides
+finite-sample guarantees on the accuracy given up. Serving systems~\cite{kwon2023vllm}.
+\todo{expand}
+
+\section{Problem setup}\label{sec:loss}
+Stages $0,\dots,K-1$ are ordered by cost. Stage $k<K-1$ produces a confidence score
+$s_k(x)$; thresholds $\lambda\in(\R\cup\{\infty\})^{K-1}$ answer at the first stage with
+$s_k(x)\ge\lambda_k$, else at stage $K-1$. The \emph{vs-largest} loss is
+$\ell_k(x)=\mathbf{1}[\text{stage }k\text{ wrong}\wedge\text{stage }K-1\text{ right}]$.
+\begin{proposition}
+For any thresholds $\lambda$, $\mathrm{acc}(\text{largest})-\mathrm{acc}(\lambda)\le R(\lambda):=\E[\ell_{k^*(X,\lambda)}(X)]$.
+\end{proposition}
+\todo{proof sketch; see docs/guarantees.md}
+
+\section{Calibration}\label{sec:method}
+\paragraph{CRC.} Along a path $\lambda(t)$ from always-largest outward, with the per-sample
+loss monotonized, the selected $\hat t$ satisfies $\E[R(\lambda(\hat t))]\le\alpha$.
+\paragraph{LTT.} Over a grid of configurations, Hoeffding--Bentkus $p$-values with
+fixed-sequence testing in a cost order fixed on a separate selection split give
+$\Pr[R(\hat\lambda)\le\alpha]\ge1-\delta$.
+\paragraph{Shift.} Weighted CRC with an estimated density ratio; drift detection; recalibration.
+\todo{full statements, assumptions; see docs/guarantees.md}
+
+\section{System}\label{sec:system}
+\todo{architecture figure; signals; energy accounting (NVML counter, token-share attribution);
+monitoring; degradation.}
+
+\section{Experiments}\label{sec:exp}
+\paragraph{Validation on synthetic data.} With known ground-truth risk over
+\gcnum{syn.crc.trials} random calibration draws, CRC's mean realized risk is
+\gcnum{syn.crc.a0.02.risk}, \gcnum{syn.crc.a0.05.risk} and \gcnum{syn.crc.a0.1.risk} at
+$\alpha=0.02, 0.05, 0.1$ (three-stage scenario), and LTT's violation frequency is at most
+\gcnum{syn.ltt.maxviol}.
+
+\paragraph{Setup.} \todo{models (pinned revisions), datasets, hardware from hw\_report, splits.}
+Always-largest accuracy is \gcnum{main.largest.acc}; always-smallest \gcnum{main.smallest.acc}.
+
+\paragraph{(a) Guarantee validity.} Across random re-splits, LTT's violation frequency is at
+most \gcnum{main.ltt.maxviol}; CRC's mean risk is at most \gcnum{main.crc.maxriskratio}$\times\alpha$.
+
+\paragraph{(b) Energy--accuracy trade-off.} \Cref{tab:tradeoff}.
+\begin{table}[t]\centering
+\input{generated/table_tradeoff.tex}
+\caption{Accuracy, vs-largest risk and energy at $\alpha=0.05,\delta=0.05$. Baselines are
+cost-matched to GuardedCascade on calibration data.}\label{tab:tradeoff}
+\end{table}
+
+\paragraph{(c) Distribution shift.} Under the worst shift (\gcnum{shift.worst.pair}),
+the source-calibrated cascade incurs risk \gcnum{shift.worst.risk}; recalibration restores
+it to at most \gcnum{shift.recal.risk}; the monitor detects the shift within
+\gcnum{shift.monitor.delay} queries.
+
+\paragraph{(d) Signal ablation.} \todo{figure from results/main/*/figures/d\_ablation.png}
+
+\paragraph{(e) Overhead.} The router adds \gcnum{overhead.p50}\,ms (median) and
+\gcnum{overhead.p99}\,ms (p99) per request, \gcnum{overhead.frac} of end-to-end latency.
+
+\section{Limitations}
+Guarantees assume exchangeability between calibration and deployment queries, and are
+marginal over queries, not conditional on a query. The vs-largest loss is conservative. Energy is
+whole-GPU and includes idle draw. \todo{expand}
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}

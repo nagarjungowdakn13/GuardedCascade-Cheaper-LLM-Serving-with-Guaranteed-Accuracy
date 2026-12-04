@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use GuardedCascade, please cite it as below. A paper is in preparation."
+title: "GuardedCascade: LLM cascade serving with distribution-free accuracy guarantees"
+type: software
+authors:
+  - name: "GuardedCascade contributors"
+license: Apache-2.0
+version: 0.1.0
+date-released: 2026-12-04
+keywords:
+  - large language models
+  - conformal risk control
+  - learn then test
+  - model cascades
+  - energy efficiency

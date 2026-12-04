@@ -259,7 +259,10 @@ def create_app(
         body = {s.model: s.state.value for s in statuses}
         # Ready if at least one stage is up: the router degrades gracefully around the rest.
         up = any(s.state != HealthState.DOWN for s in statuses)
-        return JSONResponse(status_code=200 if up else 503, content={"stages": body})
+        details = {s.model: s.detail for s in statuses if s.detail}
+        return JSONResponse(
+            status_code=200 if up else 503, content={"stages": body, "details": details}
+        )
 
     @app.get("/metrics")
     async def prom() -> Response:

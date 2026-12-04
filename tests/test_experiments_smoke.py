@@ -21,8 +21,8 @@ REPO = Path(__file__).resolve().parents[1]
 pytest.importorskip("matplotlib")
 
 
-def load(name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(name, REPO / "experiments" / f"{name}.py")
+def load(name: str, folder: str = "experiments") -> ModuleType:
+    spec = importlib.util.spec_from_file_location(name, REPO / folder / f"{name}.py")
     assert spec is not None
     assert spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -100,3 +100,14 @@ def test_full_pipeline_on_mock(tmp_path: Path) -> None:
     } <= figs
     assert (shift_run / "figures" / "c_shift.png").exists()
     assert (over / "figures" / "e_overhead.png").exists()
+
+    # Paper numbers: mock runs are refused; extraction itself works (forced, tests only).
+    paper = load("make_numbers", folder="paper")
+    gen = tmp_path / "gen"
+    args = ["--main", str(main_run), "--shift", str(shift_run), "--overhead", str(over)]
+    with pytest.raises(SystemExit, match="mock"):
+        paper.main([*args, "--out", str(gen)])
+    values = paper.main([*args, "--out", str(gen), "--allow-mock"])
+    assert values["main.ntest"].isdigit()
+    assert values["overhead.p50"] != r"\notrun"
+    assert "tabular" in (gen / "table_tradeoff.tex").read_text(encoding="utf-8")

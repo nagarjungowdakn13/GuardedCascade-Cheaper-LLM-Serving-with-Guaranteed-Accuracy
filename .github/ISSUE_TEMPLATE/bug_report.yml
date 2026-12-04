@@ -1,0 +1,32 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: {required: true}
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Commands, config (cascade YAML, profile), and full error output.
+      render: shell
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      placeholder: "git rev-parse HEAD"
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python, backend (mock / vLLM / llama.cpp), GPU if relevant.
+  - type: checkboxes
+    id: guarantee
+    attributes:
+      label: Is this about a statistical guarantee being violated?
+      options:
+        - label: "Yes: I've included the calibration data size, target (α, δ), the number of trials and the realized risks."

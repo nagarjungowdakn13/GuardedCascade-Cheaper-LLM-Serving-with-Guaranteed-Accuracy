@@ -40,3 +40,17 @@ calibration/mock/
 # Mock / smoke-test experiment outputs (never results)
 scratch/
 .venv-linux/
+
+# Original project brief (local working note, not part of the repo)
+Prompt.txt
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/main.pdf

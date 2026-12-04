@@ -72,3 +72,24 @@ jobs:
           docker pull python:3.12-slim
           uv sync --locked
           GC_TEST_DOCKER=1 uv run pytest tests/test_grading.py -k docker -v
+
+  paper:
+    name: paper numbers up to date + LaTeX build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regenerate numbers from results/ (stdlib only)
+        run: |
+          python3 paper/make_numbers.py
+          git diff --exit-code paper/generated || \
+            (echo "paper/generated is stale: run uv run python paper/make_numbers.py" && exit 1)
+      - name: Compile
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: paper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paper
+          path: paper/main.pdf
