@@ -25,6 +25,9 @@ dependencies = [
     "prometheus-client>=0.20",
 ]
 
+[project.scripts]
+guardedcascade = "guardedcascade.cli:main"
+
 [project.optional-dependencies]
 # GPU energy accounting. vLLM itself is installed only on the Linux GPU host.
 gpu = [
@@ -74,6 +77,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004", "ARG", "PLR0915"]
+"src/guardedcascade/api/app.py" = ["PLR0915", "PLR0911"]  # app factory with route closures
 
 [tool.mypy]
 python_version = "3.11"

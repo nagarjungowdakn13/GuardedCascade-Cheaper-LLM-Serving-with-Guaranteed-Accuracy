@@ -33,6 +33,8 @@ class StageConfig(BaseModel):
     timeout_s: float = Field(default=60.0, gt=0.0, le=3600.0)
     max_retries: int = Field(default=1, ge=0, le=5)
     max_tokens: int = Field(default=512, ge=1, le=32_768)
+    self_consistency_k: int = Field(default=0, ge=0, le=32, description="Extra samples.")
+    sample_temperature: float = Field(default=0.7, gt=0.0, le=2.0)
     # Backend-specific options (e.g. mock: {"quality": 0.6}).
     options: dict[str, Any] = Field(default_factory=dict)
 
@@ -54,6 +56,7 @@ class CascadeConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     stages: tuple[StageConfig, ...] = Field(min_length=1)
+    energy: Literal["nvml", "simulated", "none"] = "none"
 
     @field_validator("stages")
     @classmethod
@@ -74,6 +77,12 @@ class CascadeConfig(BaseModel):
         if not isinstance(data, dict):
             raise ValueError(f"{path}: expected a mapping at top level")
         return cls.model_validate(data.get("cascade", data))
+
+    @model_validator(mode="after")
+    def _simulated_only_for_mock(self) -> CascadeConfig:
+        if self.energy == "simulated" and any(s.backend != "mock" for s in self.stages):
+            raise ValueError("simulated energy is only allowed for all-mock cascades")
+        return self
 
 
 class ServerSettings(BaseSettings):

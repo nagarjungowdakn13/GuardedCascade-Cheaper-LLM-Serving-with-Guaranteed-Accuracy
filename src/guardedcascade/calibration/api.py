@@ -21,7 +21,7 @@ import numpy as np
 import numpy.typing as npt
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from guardedcascade.calibration.cascade import CascadeData, evaluate
+from guardedcascade.calibration.cascade import CascadeData, evaluate, final_stage
 from guardedcascade.calibration.crc import crc_calibrate_path
 from guardedcascade.calibration.grid import (
     default_paths,
@@ -79,6 +79,7 @@ class CalibrationProfile(BaseModel):
     n_certification: int
     emp_risk_cert: float
     emp_cost_cert: float
+    stage_answer_rates: tuple[float, ...]  # fraction answered at each stage (cert split)
     settings: CalibrationSettings
     data_sha256: str
     created_utc: str
@@ -87,6 +88,8 @@ class CalibrationProfile(BaseModel):
     def _check_shape(self) -> CalibrationProfile:
         if len(self.thresholds) != len(self.stage_names) - 1:
             raise ValueError("need exactly one threshold per non-final stage")
+        if len(self.stage_answer_rates) != len(self.stage_names):
+            raise ValueError("need one answer rate per stage")
         return self
 
 
@@ -162,6 +165,8 @@ def calibrate(
         thresholds, feasible = lres.thresholds, lres.feasible
 
     loss_c, cost_c = evaluate(cert, thresholds)
+    answered = final_stage(cert.scores, np.atleast_2d(thresholds))[:, 0]
+    rates = np.bincount(answered, minlength=data.num_stages) / cert.n
     return CalibrationProfile(
         name=name,
         stage_names=names,
@@ -174,6 +179,7 @@ def calibrate(
         n_certification=cert.n,
         emp_risk_cert=float(loss_c.mean()),
         emp_cost_cert=float(cost_c.mean()),
+        stage_answer_rates=tuple(float(r) for r in rates),
         settings=st,
         data_sha256=data_fingerprint(data),
         created_utc=datetime.now(UTC).isoformat(timespec="seconds"),

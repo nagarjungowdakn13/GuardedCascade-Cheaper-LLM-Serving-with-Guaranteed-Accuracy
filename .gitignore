@@ -33,3 +33,6 @@ logs/
 Thumbs.db
 .idea/
 .vscode/
+
+# Mock calibration artifacts (regenerate with: guardedcascade calibrate-mock)
+calibration/mock/

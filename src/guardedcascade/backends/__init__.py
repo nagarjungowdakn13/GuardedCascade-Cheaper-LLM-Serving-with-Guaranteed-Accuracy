@@ -15,6 +15,7 @@ def build_backend(stage: StageConfig) -> Backend:
     if stage.backend == "mock":
         opts = dict(stage.options)
         quality = float(opts.pop("quality", 0.5))
+        opts.pop("joules_per_token", None)  # consumed by the simulated energy accountant
         return MockBackend(stage.name, quality=quality, **opts)
     assert stage.base_url is not None  # enforced by StageConfig validation
     return OpenAIHTTPBackend(

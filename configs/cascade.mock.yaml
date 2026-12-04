@@ -1,16 +1,17 @@
 # Deterministic mock cascade used by tests, CI and local development without a GPU.
 # Outputs from this cascade must never be reported as results.
 cascade:
+  energy: simulated   # mock only: J = joules_per_token x tokens (NOT a measurement)
   stages:
     - name: mock-small
       backend: mock
       model_id: mock/small
-      options: {quality: 0.45}
+      options: {quality: 0.45, joules_per_token: 0.05}
     - name: mock-medium
       backend: mock
       model_id: mock/medium
-      options: {quality: 0.65}
+      options: {quality: 0.65, joules_per_token: 0.15}
     - name: mock-large
       backend: mock
       model_id: mock/large
-      options: {quality: 0.80}
+      options: {quality: 0.80, joules_per_token: 0.70}
