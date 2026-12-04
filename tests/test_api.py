@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -96,11 +97,6 @@ def test_validation_and_limits(client: TestClient) -> None:
     with client as c:
         assert c.post("/v1/chat/completions", json={"messages": []}).status_code == 422
         assert c.post("/v1/chat/completions", content=b"not json").status_code == 422
-        r = c.post(
-            "/v1/chat/completions",
-            json={"messages": [{"role": "user", "content": "x"}], "stream": True},
-        )
-        assert r.status_code == 400
         big = "x" * 1_100_000
         r = c.post("/v1/chat/completions", json={"messages": [{"role": "user", "content": big}]})
         assert r.status_code == 413
@@ -153,3 +149,23 @@ def test_api_key_auth(calib_dir: Path) -> None:
         assert c.post("/v1/chat/completions", json=body, headers=ok).status_code == 200
         assert c.get("/health").status_code == 200  # open for orchestrators
         assert c.get("/metrics").status_code == 200
+
+
+def test_streaming_matches_non_streaming(client: TestClient) -> None:
+    msg = {"messages": [{"role": "user", "content": "What is 2+2?"}], "seed": 3}
+    with client as c:
+        plain = c.post("/v1/chat/completions", json=msg).json()
+        r = c.post("/v1/chat/completions", json={**msg, "stream": True})
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/event-stream")
+        events = [line[6:] for line in r.text.splitlines() if line.startswith("data: ")]
+        assert events[-1] == "[DONE]"
+        chunks = [json.loads(e) for e in events[:-1]]
+        assert all(ch["object"] == "chat.completion.chunk" for ch in chunks)
+        assert chunks[0]["choices"][0]["delta"] == {"role": "assistant"}
+        text = "".join(ch["choices"][0]["delta"].get("content", "") for ch in chunks)
+        assert text == plain["choices"][0]["message"]["content"]
+        final = chunks[-1]
+        assert final["choices"][0]["finish_reason"] in {"stop", "length"}
+        assert final["guardedcascade"]["answered_by"] == plain["guardedcascade"]["answered_by"]
+        assert final["usage"]["total_tokens"] > 0

@@ -1,7 +1,8 @@
 # GuardedCascade stack: router/API + Prometheus + Grafana (+ optional vLLM model servers).
 #
 # Mock cascade (no GPU):
-#   docker compose --profile setup run --rm calibrate     # one-off: writes ./calibration/mock
+#   cp .env.example .env                                   # then set GRAFANA_ADMIN_PASSWORD in .env
+#   mkdir -p calibration/mock && GC_UID=$(id -u) docker compose --profile setup run --rm calibrate
 #   docker compose up -d                                   # API :8000, Prometheus :9090, Grafana :3000
 #
 # Real cascade on a GPU host (requires NVIDIA Container Toolkit), see HARDWARE_TODO.md (H11):
@@ -59,7 +60,7 @@ services:
     build: .
     entrypoint: ["guardedcascade", "calibrate-mock", "--out", "/calibration", "--n", "3000"]
     volumes: ["./calibration/mock:/calibration"]
-    user: "${UID:-10001}"
+    user: "${GC_UID:-10001}"   # run as your host uid so the bind mount is writable
 
   prometheus:
     <<: *hardening

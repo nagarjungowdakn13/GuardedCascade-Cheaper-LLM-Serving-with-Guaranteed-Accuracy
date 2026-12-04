@@ -18,7 +18,7 @@ First public version. Tested on CPU with a mock backend; **not yet run on real L
   signals, profile selection per request, and graceful degradation.
 - Backends: deterministic mock, streaming OpenAI-compatible client for vLLM/llama.cpp.
 - Energy: NVML total-energy counter, power-sampling fallback, token-share attribution.
-- OpenAI-compatible FastAPI service with optional bearer auth, Prometheus metrics, JSON
+- OpenAI-compatible FastAPI service (streaming and non-streaming) with optional bearer auth, Prometheus metrics, JSON
   logs, shift monitor and feedback endpoint.
 - Sandboxed code grading (process and container backends).
 - Experiment pipeline (collection, guarantee, trade-off vs. six baselines, shift, ablation,

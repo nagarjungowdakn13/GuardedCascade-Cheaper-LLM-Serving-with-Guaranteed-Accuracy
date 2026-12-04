@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
 import logging
 import time
 import uuid
@@ -15,7 +16,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field, ValidationError
 
@@ -42,6 +43,32 @@ log = logging.getLogger("guardedcascade.api")
 class FeedbackIn(BaseModel):
     profile: str
     loss: float = Field(ge=0.0)
+
+
+async def _sse_chunks(out: ChatCompletionResponse) -> AsyncIterator[str]:
+    """OpenAI-style ``chat.completion.chunk`` events for an already-routed answer.
+
+    The cascade must finish scoring a stage before it knows which answer to return, so the
+    answer is complete when streaming starts: this provides client compatibility, not a
+    lower time-to-first-token. The last chunk carries usage and ``guardedcascade`` metadata.
+    """
+    choice = out.choices[0]
+    base = {"id": out.id, "object": "chat.completion.chunk", "created": out.created,
+            "model": out.model}  # fmt: skip
+    deltas: list[dict[str, Any]] = [
+        {"index": 0, "delta": {"role": "assistant"}, "finish_reason": None},
+        {"index": 0, "delta": {"content": choice.message["content"]}, "finish_reason": None},
+    ]
+    for d in deltas:
+        yield f"data: {json.dumps({**base, 'choices': [d]})}\n\n"
+    final = {
+        **base,
+        "choices": [{"index": 0, "delta": {}, "finish_reason": choice.finish_reason}],
+        "usage": out.usage.model_dump(),
+        "guardedcascade": json.loads(out.guardedcascade.model_dump_json()),
+    }
+    yield f"data: {json.dumps(final)}\n\n"
+    yield "data: [DONE]\n\n"
 
 
 def _error(status: int, message: str, kind: str) -> JSONResponse:
@@ -151,10 +178,6 @@ def create_app(
         except ValidationError as e:
             metrics.failures.labels("invalid").inc()
             return _error(422, e.json(include_url=False), "invalid_request")
-        if body.stream:
-            metrics.failures.labels("invalid").inc()
-            return _error(400, "stream=true is not supported", "invalid_request")
-
         r = get_router()
         name = body.gc_profile or request.headers.get("x-gc-profile")
         alpha = body.gc_risk_alpha or _float_header(request, "x-gc-risk-alpha")
@@ -237,6 +260,10 @@ def create_app(
         headers = {"X-GC-Stage": routed.stage_name, "X-GC-Profile": routed.profile}
         if routed.joules is not None:
             headers["X-GC-Energy-J"] = f"{routed.joules:.4f}"
+        if body.stream:
+            return StreamingResponse(
+                _sse_chunks(out), media_type="text/event-stream", headers=headers
+            )
         return Response(
             content=out.model_dump_json(), media_type="application/json", headers=headers
         )

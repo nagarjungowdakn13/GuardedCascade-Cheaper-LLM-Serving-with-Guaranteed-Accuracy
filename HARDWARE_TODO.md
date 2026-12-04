@@ -1,12 +1,35 @@
-# HARDWARE_TODO: everything that needs the GPU host
+# HARDWARE_TODO: the remaining work (needs a GPU host + SSH)
 
-The software is complete and tested on CPU. Every remaining step needs SSH access to the
-college server (or another Linux GPU host). Work through the steps in order, tick each box,
-and record outcomes in PROGRESS.md. **Nothing below has been run yet.**
+This is the only open work in the project. Everything else is complete and verified on
+CPU. Every step below needs SSH access to the college server (or another Linux GPU host).
+Work through the steps in order and tick each box. **Nothing below has been run yet.**
 
-Shared-server rules (CLAUDE.md): work only inside `$GC_REMOTE_DIR`; don't use sudo or
-install global packages; use **≤ 50% of GPU memory in total** unless the owner approves;
-never kill processes you didn't start; run long jobs in tmux with logs under `logs/`.
+## Where things stand
+
+| Verified (CPU, mock backend, CI config) | Not verified: needs hardware |
+|---|---|
+| Calibration (CRC, LTT, weighted CRC); guarantees checked on synthetic data (`results/synthetic_guarantee/`) | Any result on real LLMs (experiments a–e) |
+| Router, API (incl. streaming, auth), metrics, shift monitor; live HTTP smoke test | vLLM / llama.cpp backends against real servers (H6) |
+| Full experiment pipeline end to end on mock data | NVML energy readings on a real GPU (H5) |
+| Sandbox on Linux (WSL) and Windows; 139 tests pass; lint + strict mypy clean | Docker image build and the docker sandbox (run in CI on first push, H13) |
+| Compose / Prometheus / Grafana / alert files validated against the code | Compose stack with real GPUs (H11), paper PDF build (CI) |
+
+## Rules for the shared server
+- Read and write **only** inside `$GC_REMOTE_DIR`. Never touch Dokploy, other users' files,
+  system services or global packages. No sudo. All caches stay in the project folder
+  (`scripts/remote/env.sh` handles this).
+- GPU memory: **≤ 50% in total** across our processes unless the owner approves.
+  `launch_vllm.sh` refuses more than 0.5 per server without `GC_ALLOW_OVER_HALF_GPU=1`.
+- Never kill processes you didn't start: ours are the tmux sessions named `gc-*`.
+- Run long jobs under tmux, with logs in `logs/`.
+
+## Rules for results
+- Every number in the README or the paper must come from a script in this repo, run on real
+  hardware, with raw output under `results/` and a `meta.json` (commit, hardware,
+  packages). Mock output is never a result, and the scripts refuse to write it there.
+- Never tune on the test split. Don't change experiment configs after seeing test results;
+  if you must, re-run everything and say so.
+- Run from a clean git tree (`meta.json` flags a dirty one).
 
 ## Decisions needed from you (before H3)
 - [ ] SSH host, user and key (or jump host) for `college-server`
@@ -37,7 +60,7 @@ export GC_REMOTE_DIR=<DEV_FOLDER_PATH>/guardedcascade
 ssh college-server "mkdir -p $GC_REMOTE_DIR && git clone https://github.com/<owner>/<repo>.git $GC_REMOTE_DIR"
 # or, without GitHub:  git archive HEAD | ssh college-server "tar -x -C $GC_REMOTE_DIR"
 ```
-- [ ] Record the path in CLAUDE.md and PROGRESS.md (it is still listed as unconfirmed there).
+- [ ] Note the path somewhere durable (e.g. in your shell profile as `GC_REMOTE_DIR`).
 
 ## H3. Hardware report and model choice
 ```bash
@@ -92,7 +115,7 @@ uv run pytest -v tests/test_grading.py
 ```
 - [ ] **Accept:** passes with no skips; the rlimit and network tests run (they need `unshare`
       with unprivileged user namespaces). If `network_isolated` is False, the prelude
-      guard still applies; note this in PROGRESS.md.
+      guard still applies; note this in the README's limitations.
 
 ## H8. Collection (the expensive step)
 ```bash
@@ -148,13 +171,13 @@ uv run python experiments/plots.py results/main/<UTC> results/shift/<UTC> result
 uv run python paper/make_numbers.py
 ```
 - [ ] Look at every figure. Update the README results section **only** with numbers from
-      these files, linking the raw data. Update PROGRESS.md and PLAN.md, then commit.
+      these files, linking the raw data. Remove finished steps from this file, then commit.
 
-## H13. GitHub
+## H13. Publish the results
 ```bash
-git remote add origin https://github.com/<owner>/<repo>.git
-git push -u origin main
+git add results/ paper/generated/ README.md HARDWARE_TODO.md
+git commit -m "results: real-hardware experiments a-e"
+git push
 ```
-- [ ] CI is green: `check` (3.11/3.12), `docker` (image build, container smoke test,
-      docker sandbox), `paper` (numbers up to date, PDF built).
-- [ ] Enable private vulnerability reporting (Settings → Security) and Dependabot.
+- [ ] CI is green, including the `paper` job (which fails if `paper/generated/` is stale).
+- [ ] Tag a release (`git tag v0.2.0 && git push --tags`) and update CHANGELOG.md and CITATION.cff.

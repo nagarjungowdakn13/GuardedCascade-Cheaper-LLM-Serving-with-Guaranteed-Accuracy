@@ -62,7 +62,7 @@ calibration profile. Full design: [docs/architecture.md](docs/architecture.md).
 Requires [uv](https://docs.astral.sh/uv/) and Python ≥ 3.11.
 
 ```bash
-git clone <this repo> && cd guardedcascade
+git clone https://github.com/<owner>/guardedcascade.git && cd guardedcascade
 uv sync                                         # .venv with dev tools
 uv run guardedcascade calibrate-mock            # certify profiles on simulated data -> calibration/mock/
 GC_CALIBRATION_DIR=calibration/mock GC_DEFAULT_PROFILE=a0.1-d0.1 uv run guardedcascade serve
@@ -79,12 +79,37 @@ answered, escalations, energy (`energy_source: "simulated"` on the mock), latenc
 per-stage trace, and the guarantee that applies. The mock's energy figures are simulated
 and are **not results**.
 
+Any OpenAI client works, including streaming:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="unused-unless-GC_API_KEYS-set")
+r = client.chat.completions.create(
+    model="guardedcascade",
+    messages=[{"role": "user", "content": "What is 6*7?"}],
+    extra_body={"gc_profile": "a0.1-d0.1"},
+)
+print(r.choices[0].message.content, r.model_extra["guardedcascade"]["answered_by"])
+```
+
+With `stream=True` the answer arrives as standard `chat.completion.chunk` events, and the
+final chunk carries usage and the `guardedcascade` metadata. The cascade has to score a
+stage's full answer before choosing it, so streaming is for client compatibility: it
+doesn't lower time to first token.
+
 ### Docker (router + Prometheus + Grafana)
 
 ```bash
-docker compose --profile setup run --rm calibrate     # one-off mock calibration
-GRAFANA_ADMIN_PASSWORD=change-me docker compose up -d # API :8000 · Prometheus :9090 · Grafana :3000
+cp .env.example .env                  # then set GRAFANA_ADMIN_PASSWORD (and optionally GC_API_KEYS)
+mkdir -p calibration/mock
+GC_UID=$(id -u) docker compose --profile setup run --rm calibrate   # one-off mock calibration
+docker compose up -d                  # API :8000 · Prometheus :9090 · Grafana :3000
 ```
+
+Grafana opens with the provisioned *GuardedCascade* dashboard (traffic per stage, energy
+per request, latency, drift and realized-loss alerts). Prometheus loads the alert rules in
+[`deploy/prometheus/alerts.yml`](deploy/prometheus/alerts.yml).
 
 The `gpu` profile adds vLLM model servers and an NVML-enabled router (see
 [HARDWARE_TODO.md](HARDWARE_TODO.md)). Every port binds to 127.0.0.1.
@@ -93,7 +118,7 @@ The `gpu` profile adds vLLM model servers and an NVML-enabled router (see
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /v1/chat/completions` | OpenAI-compatible chat (non-streaming). Pick a guarantee with `gc_profile`, or `gc_risk_alpha` / `gc_risk_delta` (also as `X-GC-*` headers). |
+| `POST /v1/chat/completions` | OpenAI-compatible chat, streaming or not. Pick a guarantee with `gc_profile`, or `gc_risk_alpha` / `gc_risk_delta` (also as `X-GC-*` headers). |
 | `GET /v1/models` | `guardedcascade` (the routed cascade) and each stage name |
 | `GET /v1/gc/profiles` | certified calibration profiles: thresholds, target, guarantee text, data fingerprint |
 | `POST /v1/gc/feedback` | `{"profile": ..., "loss": 0 or 1}`: labelled outcomes feed the realized-loss monitor |
@@ -154,6 +179,7 @@ loadtest/             locust load test
 paper/                LaTeX skeleton; numbers generated from results/ by make_numbers.py
 scripts/              hardware report, remote setup, vLLM launch (shared-server safe)
 docs/                 guarantees, architecture, experiments, security
+HARDWARE_TODO.md      the remaining work: every step that needs a GPU host
 ```
 
 ## Development

@@ -54,3 +54,7 @@ paper/*.fls
 paper/*.fdb_latexmk
 paper/*.synctex.gz
 paper/main.pdf
+
+# Local assistant notes (not part of the project)
+CLAUDE.md
+.claude/
